@@ -30,7 +30,7 @@ img{max-width:100%}
   --gold:#F2C200; --gold-ink:#7A5E00; --gold-soft:#FFF6D6; --red:#C8102E; --red-soft:#FBE6EA;
   --flag-y:#F7C600; --flag-b:#1D2B8F; --flag-r:#D0102C;
   --ok:#2E7D4F; --warn:#A86A12; --crit:#C8102E;
-  --c1:#23308A; --c2:#C8102E; --c3:#D4A106; --c4:#5C6FD1; --c5:#E26A7E; --c6:#8A6D00; --c7:#0F1A4F; --c8:#9AA6E8; --c9:#2F8F7A;
+  --c1:#23308A; --c2:#C8102E; --c3:#D4A106; --c4:#5C6FD1; --c5:#E26A7E; --c6:#8A6D00; --c7:#0F1A4F; --c8:#9AA6E8; --c9:#2F8F7A; --c10:#7A4FA3;
   --x05:#7DBBA6; --x1:#9AA6E8; --x15:#E2B21A; --x2:#C8102E;
   --f-display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
   --f-body:"Source Sans 3", "Segoe UI", system-ui, sans-serif;
@@ -43,7 +43,7 @@ img{max-width:100%}
   --gold:#F2C94C; --gold-ink:#F2C94C; --gold-soft:#36301A; --red:#F0677D; --red-soft:#3A1A24;
   --flag-y:#F7C600; --flag-b:#3A4BC4; --flag-r:#E0243F;
   --ok:#5DBB85; --warn:#E0A948; --crit:#F0677D;
-  --c1:#8C9CF0; --c2:#F0677D; --c3:#F2C94C; --c4:#B3BEF7; --c5:#F49AAA; --c6:#D8B54A; --c7:#D2D8FA; --c8:#6E7BC4; --c9:#6FCBAE;
+  --c1:#8C9CF0; --c2:#F0677D; --c3:#F2C94C; --c4:#B3BEF7; --c5:#F49AAA; --c6:#D8B54A; --c7:#D2D8FA; --c8:#6E7BC4; --c9:#6FCBAE; --c10:#B99BE0;
   --x05:#3E8F76; --x1:#4A5699; --x15:#E2B93B; --x2:#F0677D;
   color-scheme:dark}}
 :root[data-theme="dark"]{
@@ -52,7 +52,7 @@ img{max-width:100%}
   --gold:#F2C94C; --gold-ink:#F2C94C; --gold-soft:#36301A; --red:#F0677D; --red-soft:#3A1A24;
   --flag-y:#F7C600; --flag-b:#3A4BC4; --flag-r:#E0243F;
   --ok:#5DBB85; --warn:#E0A948; --crit:#F0677D;
-  --c1:#8C9CF0; --c2:#F0677D; --c3:#F2C94C; --c4:#B3BEF7; --c5:#F49AAA; --c6:#D8B54A; --c7:#D2D8FA; --c8:#6E7BC4; --c9:#6FCBAE;
+  --c1:#8C9CF0; --c2:#F0677D; --c3:#F2C94C; --c4:#B3BEF7; --c5:#F49AAA; --c6:#D8B54A; --c7:#D2D8FA; --c8:#6E7BC4; --c9:#6FCBAE; --c10:#B99BE0;
   --x05:#3E8F76; --x1:#4A5699; --x15:#E2B93B; --x2:#F0677D;
   color-scheme:dark}
 *{box-sizing:border-box}
@@ -510,8 +510,9 @@ td.act .acts{display:inline-flex;gap:6px}
             <div class="field"><label for="cType">Clinical activity <span class="req">*</span></label>
               <select id="cType" required>
                 <option value="fms">Case seen by FMS</option>
-                <option value="mo">MO consultation</option>
+                <option value="mo">Clinical consultation</option>
                 <option value="proc">Procedure</option>
+                <option value="ext">Extended hours / weekend clinic</option>
               </select></div>
           </div>
           <div class="field"><label for="cIC">Patient identifier <span class="hint" style="font-weight:400">optional</span></label><input id="cIC" maxlength="20" placeholder="e.g. RN or last 4 of IC" autocomplete="off" style="max-width:20em"><span class="hint">Avoid full IC numbers or names.</span></div>
@@ -962,8 +963,8 @@ td.act .acts{display:inline-flex;gap:6px}
 (function(){
 const KEY='fms-workload-v2';
 const MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
-const CLIN=[{id:'fms',name:'Case seen by FMS',color:'var(--c1)'},{id:'mo',name:'MO consultation',color:'var(--c2)'},{id:'proc',name:'Procedure',color:'var(--c3)'}];
-const NONC=[{id:'meet',name:'Meetings'},{id:'cme',name:'CME'},{id:'teach',name:'Teaching'},{id:'course',name:'Course / Conference'},{id:'res',name:'Research'},{id:'audit',name:'Clinical audits'},{id:'mgmt',name:'Management work'},{id:'qa',name:'QA / QI'},{id:'oth',name:'Others'}]
+const CLIN=[{id:'fms',name:'Case seen by FMS',color:'var(--c1)'},{id:'mo',name:'Clinical consultation',color:'var(--c2)'},{id:'proc',name:'Procedure',color:'var(--c3)'},{id:'ext',name:'Extended hours / weekend clinic',color:'var(--c9)'}];
+const NONC=[{id:'meet',name:'Meetings'},{id:'cme',name:'CME'},{id:'teach',name:'Teaching'},{id:'sup',name:'Clinical supervision'},{id:'course',name:'Course / Conference'},{id:'res',name:'Research'},{id:'audit',name:'Clinical audits'},{id:'mgmt',name:'Management work'},{id:'qa',name:'QA / QI'},{id:'oth',name:'Others'}]
   .map((t,i)=>({...t,color:'var(--c'+(i+1)+')'}));
 const CX=[{v:1,name:'Less complex',color:'var(--x1)'},{v:1.5,name:'Moderately complex',color:'var(--x15)'},{v:2,name:'Very complex',color:'var(--x2)'}];
 const DX=['Uncontrolled T2DM','Resistant hypertension','Hypertension – newly diagnosed','CKD stage 3b','Dyslipidaemia','Obesity class II','HIV on ART – review','COPD exacerbation','Asthma – poorly controlled','Chronic headache','Erectile dysfunction','Thyroid nodule','Anaemia work-up','Multimorbidity – polypharmacy review','Heart failure – follow-up','Depression'];
@@ -1293,7 +1294,8 @@ function setTab(t){
 $('tabClin').onclick=()=>setTab('clin'); $('tabNon').onclick=()=>setTab('non'); $('tabLv').onclick=()=>setTab('lv');
 
 // ---- leave / away ----
-const LVT=[{id:'al',name:'Annual leave'},{id:'mc',name:'Medical leave'},{id:'el',name:'Emergency / other leave'},{id:'flexi',name:'Flexi day (research / locum / teaching)'},{id:'out',name:'Outstation / official duty'},{id:'ext',name:'Extended hours / weekend clinic'}];
+const LVT=[{id:'al',name:'Annual leave'},{id:'mc',name:'Medical leave'},{id:'el',name:'Emergency / other leave'},{id:'flexi',name:'Flexi day (research / locum / teaching)'},{id:'out',name:'Outstation / official duty'}];
+const LVT_OLD={ext:'Extended hours / weekend clinic'};   // older entries only: now logged under Clinical
 const LVPART={full:'Full day',am:'Half day (morning)',pm:'Half day (afternoon)'};
 const ymdD=x=>{const [a,b,c]=x.split('-').map(Number);return new Date(Date.UTC(a,b-1,c))};
 const dYmd=d=>d.toISOString().slice(0,10);
@@ -1310,7 +1312,7 @@ function renderLeave(){
   const pre=vy+'-'+pad(vm+1), start=pre+'-01', end=pre+'-'+pad(new Date(vy,vm+1,0).getDate());
   const L=(state.leave||[]).filter(e=>e.from<=end&&(e.to||e.from)>=start).sort((a,b)=>a.from.localeCompare(b.from));
   $('lvListHead').textContent=`Leave and away in ${MONTHS[vm]} ${vy}`;
-  $('lvList').innerHTML=L.length?L.map(e=>{const t=byId(LVT,e.type)||{name:e.type}, wd=weekdaysIn(e.from,e.to||e.from);
+  $('lvList').innerHTML=L.length?L.map(e=>{const t=byId(LVT,e.type)||(LVT_OLD[e.type]?{name:LVT_OLD[e.type]}:{name:e.type}), wd=weekdaysIn(e.from,e.to||e.from);
     const when=e.type==='ext'?`${lvD(e.from)} · ${e.hours} hr`:(e.to&&e.to!==e.from?`${lvD(e.from)} – ${lvD(e.to)} · ${wd} weekday${wd===1?'':'s'}`:`${lvD(e.from)}${e.part&&e.part!=='full'?' · '+LVPART[e.part].toLowerCase():''}`);
     return `<li><span class="lt"><b>${esc(t.name)}</b><small>${when}</small></span><button type="button" class="btn sm danger" data-lvdel="${e.id}">Delete</button></li>`}).join('')
     :'<li class="muted">Nothing logged for this month.</li>';
@@ -1777,7 +1779,7 @@ function buildWorkbook(scope){
   S1.autofilter(1,1,CROWS,h1.length);
   const rng=(n,last)=>`${L(c1(n))}2:${L(c1(n))}${last}`;
   S1.validate(rng('Date',CROWS),{type:'date',min:DMIN,max:DMAX,title:'Date seen',prompt:'Type the date, e.g. 21/10/2026.',etitle:'Not a date',error:'Enter a date, e.g. 21/10/2026.'});
-  S1.validate(rng('Activity',CROWS),{type:'list',src:"Lists!$A$2:$A$4",title:'Clinical activity',prompt:'Pick from the list.',etitle:'Pick an activity',error:'Choose Case seen by FMS, MO consultation or Procedure.'});
+  S1.validate(rng('Activity',CROWS),{type:'list',src:"Lists!$A$2:$A$5",title:'Clinical activity',prompt:'Pick from the list.',etitle:'Pick an activity',error:'Choose Case seen by FMS, Clinical consultation, Procedure or Extended hours / weekend clinic.'});
   if(!anon) S1.validate(rng('Patient identifier',CROWS),{type:'textLength',op:'lessThanOrEqual',min:20,title:'Patient identifier (optional)',prompt:'e.g. RN or last 4 of IC. Avoid full IC numbers or names.',etitle:'Too long',error:'Use 20 characters or fewer.'});
   S1.validate(rng('Diagnoses',CROWS),{type:'list',src:`Lists!$D$2:$D$${Math.max(2,state.dxList.length+1)}`,strict:false,title:'Diagnoses',prompt:'Pick from your list or type your own. For several, separate with ; (e.g. T2DM; CKD stage 3b).'});
   S1.validate(rng('Complexity',CROWS),{type:'list',src:"Lists!$B$2:$B$4",title:'Complexity',prompt:'Less complex ×1, Moderately complex ×1.5, Very complex ×2. Not sure? Fill the three 1–5 ratings and follow the score: below 2.5 less, 2.5–3.9 moderate, 4.0+ very.',etitle:'Pick a level',error:'Choose Less complex, Moderately complex or Very complex.'});
@@ -1799,7 +1801,7 @@ function buildWorkbook(scope){
   }
   S2.autofilter(1,1,NROWS,h2.length);
   S2.validate(`A2:A${NROWS}`,{type:'date',min:DMIN,max:DMAX,title:'Date',prompt:'Type the date, e.g. 21/10/2026.',etitle:'Not a date',error:'Enter a date, e.g. 21/10/2026.'});
-  S2.validate(`B2:B${NROWS}`,{type:'list',src:"Lists!$C$2:$C$10",title:'Activity',prompt:'Pick from the list. For Others, also fill Specify.',etitle:'Pick an activity',error:'Choose an activity from the list.'});
+  S2.validate(`B2:B${NROWS}`,{type:'list',src:"Lists!$C$2:$C$11",title:'Activity',prompt:'Pick from the list. For Others, also fill Specify.',etitle:'Pick an activity',error:'Choose an activity from the list.'});
   S2.validate(`C2:C${NROWS}`,{type:'none',title:'Specify (Others only)',prompt:'Only needed when Activity is Others, e.g. Community health talk.'});
   S2.validate(`D2:D${NROWS}`,{type:'none',title:'Details (required)',prompt:'What the activity was, e.g. Monthly KK management meeting.'});
   S2.validate(`E2:E${NROWS}`,{type:'whole',min:1,max:14400,title:'Duration in minutes',prompt:'e.g. 30, 60, 120. Half day = 240, full day = 480. Course / Conference: 480 per day.',etitle:'Minutes',error:'Enter whole minutes from 1 to 14400.'});
@@ -1925,7 +1927,7 @@ function toYMD(v){
 }
 const normH=h=>String(h??'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 function colMap(header,wanted){const H=(header||[]).map(normH),out={};Object.entries(wanted).forEach(([k,names])=>{out[k]=H.findIndex(h=>names.some(n=>h===n||h.startsWith(n)))});return out}
-const findType=(list,name)=>{const n=normH(name);return (list.find(t=>normH(t.name)===n||t.id===n)||{}).id};
+const findType=(list,name)=>{const n=normH(name);if(list===CLIN&&n===normH('MO consultation'))return 'mo';return (list.find(t=>normH(t.name)===n||t.id===n)||{}).id};
 function parseExport(sheets){
   const res={clin:[],nc:[],skipped:0,profile:null,anon:false};
   const cs=sheets['Clinical'], ns=sheets['Admin & Others']||sheets['Management']||sheets['Non-clinical'];

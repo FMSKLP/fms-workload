@@ -635,7 +635,7 @@ window.dash=(function(){
   dash.loader('casetypes',{description:'One row per FMS, month and case type (OPD or MCH tag), with case counts and weighted cases.',fn:({answer})=>brk(answer,['fms','clinic','group','casetype','cases','weighted','district'],
     r=>{const t=String(r[3]||'').trim(),m=/^(OPD|MCH):\s*(.+)$/.exec(t);return {fms:String(r[1]).trim(),clinic:String(r[2]||'').trim(),group:m?m[1]:'OPD',casetype:m?m[2]:t,cases:num(r[4]),weighted:num(r[5]),district:String(r[6]||'').trim()}})});
   dash.loader('casemix',{description:'One row per FMS, month, case type and complexity, with case counts and weighted cases.',fn:({answer})=>brk(answer,['fms','clinic','activity','complexity','cases','weighted','district'],
-    r=>({fms:String(r[1]).trim(),clinic:String(r[2]||'').trim(),activity:String(r[3]||'').trim(),complexity:String(r[4]||'').trim(),cases:num(r[5]),weighted:num(r[6]),district:String(r[7]||'').trim()}))});
+    r=>({fms:String(r[1]).trim(),clinic:String(r[2]||'').trim(),activity:(a=>a==='MO consultation'?'Clinical consultation':a)(String(r[3]||'').trim()),complexity:String(r[4]||'').trim(),cases:num(r[5]),weighted:num(r[6]),district:String(r[7]||'').trim()}))});
   dash.loader('mgmtmix',{description:'One row per FMS, month and management activity, with sessions and hours.',fn:({answer})=>brk(answer,['fms','clinic','activity','sessions','hours','district'],
     r=>({fms:String(r[1]).trim(),clinic:String(r[2]||'').trim(),activity:String(r[3]||'').trim(),sessions:num(r[4]),hours:num(r[5]),district:String(r[6]||'').trim()}))});
 
@@ -715,7 +715,7 @@ window.dash=(function(){
     return [...m.values()].sort((a,b)=>b.cases-a.cases||b.weighted-a.weighted||a.diagnosis.localeCompare(b.diagnosis)).slice(0,10)
       .map(o=>({diagnosis:o.diagnosis,cases:o.cases,weighted:r1(o.weighted),share:total?Math.round(o.cases/total*100):0}));
   };
-  const ACT=['Case seen by FMS','MO consultation','Procedure'], CXL=['Less complex','Moderately complex','Very complex'];
+  const ACT=['Case seen by FMS','Clinical consultation','Procedure','Extended hours / weekend clinic'], CXL=['Less complex','Moderately complex','Very complex'];
   window.fwMix=function(rows){
     const tot=d3.sum(rows,r=>r.cases)||0, out=[];
     const acts=ACT.concat([...new Set(rows.map(r=>r.activity))].filter(a=>a&&!ACT.includes(a)));
@@ -739,7 +739,7 @@ window.dash=(function(){
 
   dash.calc('top_dx',{inputs:['dx','fms_month'],title:'Top diagnoses this month',description:'The ten diagnoses logged most often in the chosen month and scope. A case with two diagnoses counts once for each.',
     fn:(dx, fms_month)=>window.fwTopDx(window.fwWindow(dx,window.fwScope(),[window.fwEndMonth(fms_month)]))});
-  dash.calc('case_mix',{inputs:['casemix','fms_month'],title:'Activity and complexity this month',description:'Cases by activity (FMS case, MO consultation, procedure) and by complexity, for the chosen month and scope.',
+  dash.calc('case_mix',{inputs:['casemix','fms_month'],title:'Activity and complexity this month',description:'Cases by activity (FMS case, clinical consultation, procedure, extended hours / weekend clinic) and by complexity, for the chosen month and scope.',
     fn:(casemix, fms_month)=>window.fwMix(window.fwWindow(casemix,window.fwScope(),[window.fwEndMonth(fms_month)]))});
   dash.calc('ct_mix',{inputs:['casetypes','fms_month'],title:'Case types this month',description:'Cases tagged with each OPD or MCH case type in the chosen month and scope. Share is out of all clinical cases; a case with several tags counts once for each.',
     fn:(casetypes, fms_month)=>{const s=window.fwScope(),ms=[window.fwEndMonth(fms_month)];return window.fwCt(window.fwWindow(casetypes,s,ms),window.fwAgg(window.fwWindow(fms_month,s,ms)).raw)}});
