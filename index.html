@@ -336,6 +336,9 @@ td.act .acts{display:inline-flex;gap:6px}
 .dxquick:empty{display:none}
 .qchip{border:1px dashed var(--line);background:transparent;border-radius:999px;padding:3px 10px;font-size:.82rem;color:var(--muted)}
 .qchip:hover{border-color:var(--accent);color:var(--ink)}
+.qdet{display:inline-flex;align-items:center;padding:0;max-width:100%}
+.qdet button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:4px 4px 4px 10px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.qdet button+button{padding:4px 9px 4px 4px;flex:none}
 .dxmanage{display:flex;flex-wrap:wrap;gap:6px;max-height:260px;overflow:auto;padding:2px}
 .dxmanage .dxchip{background:var(--sunk)}
 .ctgroup{display:grid;grid-template-columns:4.2em 1fr;gap:6px 8px;align-items:start}
@@ -575,7 +578,7 @@ td.act .acts{display:inline-flex;gap:6px}
             <div class="field"><label for="nType">Activity <span class="req">*</span></label><select id="nType" required></select></div>
           </div>
           <div class="field" id="nOtherWrap" hidden><label for="nOther">Please specify <span class="req">*</span></label><input id="nOther" placeholder="e.g. Community health talk"></div>
-          <div class="field"><label for="nDetails">Details of activity <span class="req">*</span></label><textarea id="nDetails" placeholder="e.g. Monthly KK management meeting, chaired NCD agenda" required></textarea></div>
+          <div class="field"><label for="nDetails">Details of activity <span class="req">*</span></label><textarea id="nDetails" placeholder="e.g. Monthly KK management meeting, chaired NCD agenda" required></textarea><div class="dxquick" id="nQuick" aria-label="Your usual activity details"></div><span class="hint">Tap a suggestion to fill it in, then edit if needed. What you type is remembered for next time.</span></div>
           <div class="field" id="nDaysWrap" hidden><label for="nDays">Duration (days) <span class="req">*</span></label>
             <div class="durwrap" style="max-width:10em"><input type="number" id="nDays" min="0.5" max="30" step="0.5" value="1" inputmode="decimal" aria-label="Number of days"><span>days</span></div>
             <div class="quick" aria-label="Quick days"><button type="button" class="btn sm" data-days="0.5">½ day</button><button type="button" class="btn sm" data-days="1">1</button><button type="button" class="btn sm" data-days="2">2</button><button type="button" class="btn sm" data-days="3">3</button><button type="button" class="btn sm" data-days="5">5</button></div>
@@ -1220,7 +1223,7 @@ function renderSettings(){
   set('sName',state.profile?.name||''); set('sKK',state.profile?.kk||'');
   set('sTW',state.targets.weighted||0); set('sTH',state.targets.hours||0);
   $('dxList').innerHTML=state.dxList.map(d=>`<option value="${esc(d)}"></option>`).join('');
-  renderQuick(); renderDxManage(); renderSync();
+  renderQuick(); renderNQuick(); renderDxManage(); renderSync();
 }
 // ---- diagnoses: chip input, quick picks, managed list ----
 let pendingDx=[];
@@ -1418,6 +1421,26 @@ $('clinForm').addEventListener('submit',ev=>{
 $('nType').innerHTML=NONC.map(t=>`<option value="${t.id}">${t.name}${t.id==='oth'?' (please specify)':''}</option>`).join('');
 function nTypeUI(){const t=$('nType').value;$('nOtherWrap').hidden=t!=='oth';$('nDaysWrap').hidden=t!=='course';$('nTimeWrap').hidden=t==='course'}
 $('nType').addEventListener('change',nTypeUI);
+const DET_BASE={meet:['KK management meeting','District FMS meeting','State FMS meeting','Case conference'],cme:['CME presentation','Journal club','Case discussion'],teach:['Teaching medical officers','Teaching paramedics / nurses','Teaching medical students'],course:['Course','Conference','Workshop'],res:['Research proposal','Data collection','Manuscript writing'],audit:['Clinical audit data collection','Audit report'],mgmt:['Clinic management work','Staff roster','KPI review'],qa:['QA / QI project','KPI data review'],oth:[]};
+const detNorm=d=>String(d||'').trim().replace(/\s+/g,' ');
+function renderNQuick(){
+  const el=$('nQuick'); if(!el) return;
+  const t=$('nType').value, hide=state.detHide||[], cur=detNorm($('nDetails').value).toLowerCase();
+  const cut=ymd(new Date(now.getFullYear(),now.getMonth(),now.getDate()-365)), cnt={};
+  state.nonclinical.forEach(e=>{if(e.example||e.type!==t||e.date<cut)return;const d=detNorm(e.details);if(!d)return;const k=t+'|'+d.toLowerCase();
+    const c=cnt[k]||(cnt[k]={d,k,n:0,last:''});c.n++;if(e.date>c.last)c.last=e.date});
+  let picks=Object.values(cnt).sort((a,b)=>b.n-a.n||b.last.localeCompare(a.last));
+  (DET_BASE[t]||[]).forEach(d=>{const k=t+'|'+d.toLowerCase();if(!cnt[k])picks.push({d,k})});
+  picks=picks.filter(x=>!hide.includes(x.k)&&x.d.toLowerCase()!==cur).slice(0,8);
+  el.innerHTML=picks.map(x=>`<span class="qchip qdet"><button type="button" data-qdet="${esc(x.d)}" title="${esc(x.d)}">+ ${esc(x.d)}</button><button type="button" data-hdet="${esc(x.k)}" aria-label="Remove ${esc(x.d)} from suggestions">×</button></span>`).join('');
+}
+$('nType').addEventListener('change',renderNQuick);
+$('nDetails').addEventListener('input',()=>{clearTimeout(renderNQuick.t);renderNQuick.t=setTimeout(renderNQuick,250)});
+$('nQuick').addEventListener('click',e=>{
+  const q=e.target.closest('[data-qdet]'), h=e.target.closest('[data-hdet]');
+  if(q){$('nDetails').value=q.dataset.qdet;renderNQuick();const ta=$('nDetails');ta.focus({preventScroll:true});ta.setSelectionRange(ta.value.length,ta.value.length)}
+  else if(h){state.detHide=(state.detHide||[]).concat(h.dataset.hdet);save();renderNQuick()}
+});
 document.querySelectorAll('[data-days]').forEach(b=>b.onclick=()=>{$('nDays').value=b.dataset.days});
 const HPD=8; // hours counted per course / conference day
 const daysTxt=d=>`${+d} day${+d===1?'':'s'}`;
