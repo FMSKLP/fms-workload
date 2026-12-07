@@ -425,7 +425,7 @@ window.dash=(function(){
 
   <section class="fw-card" id="unitsCard">
     <div class="fw-cardhead"><h2 id="hUnits" data-draw="unitsTitle">—</h2>
-      <div class="fw-segs"><div class="fw-seg" role="group" aria-label="Measure"><button type="button" data-metric="fms" aria-pressed="true">Per FMS</button><button type="button" data-metric="cday" aria-pressed="false">Per clinical day</button><button type="button" data-metric="fte" aria-pressed="false" title="Takes off protected time for HOC, district / state FMS, consultants and advanced training">Role-adjusted</button><button type="button" data-metric="score" aria-pressed="false" title="Clinical time plus admin / others time, out of the time each FMS was at work">Overall score</button></div>
+      <div class="fw-segs"><div class="fw-seg" role="group" aria-label="Measure"><button type="button" data-metric="fms" aria-pressed="true">Per FMS</button><button type="button" data-metric="cday" aria-pressed="false">Per clinical day</button><button type="button" data-metric="score" aria-pressed="false" title="Clinical time plus admin / others time, out of the time each FMS was at work">Overall score</button></div>
       <div class="fw-seg" role="group" aria-label="Show as"><button type="button" id="segCards" aria-pressed="true">Cards</button><button type="button" id="segTable" aria-pressed="false">Table</button></div></div></div>
     <p class="fw-note" data-draw="hintUnits">—</p>
     <div class="fw-units" id="units" data-draw="units" data-source="breakdown"></div>
@@ -434,7 +434,7 @@ window.dash=(function(){
         <thead><tr>
           <th data-field="name">Name</th><th data-field="resident">Resident FMS</th><th data-field="logging">Logged</th><th data-field="raw">Raw cases</th>
           <th data-field="weighted">Weighted</th><th data-field="w_per_fms">Weighted per FMS</th><th data-field="avg_cx">Avg complexity</th>
-          <th data-field="clin_h">Clinical h</th><th data-field="mgmt_h">Admin / others h</th><th data-field="mgmt_share">Admin / others %</th><th data-field="days">Days logged</th><th data-field="clin_days">Clinical days</th><th data-field="w_per_cday">Weighted / clinical day</th><th data-field="w_per_fte">Role-adjusted</th><th data-field="overall">Overall score %</th><th data-field="clin_score">Clinical score % (role-adjusted)</th>
+          <th data-field="clin_h">Clinical h</th><th data-field="mgmt_h">Admin / others h</th><th data-field="mgmt_share">Admin / others %</th><th data-field="days">Days logged</th><th data-field="clin_days">Clinical days</th><th data-field="w_per_cday">Weighted / clinical day</th><th data-field="overall">Overall score %</th><th data-field="clin_score">Clinical score %</th>
         </tr></thead>
         <tbody data-draw="breakdownRows"></tbody>
       </table>
@@ -512,7 +512,7 @@ window.dash=(function(){
   <details class="fw-note" id="about">
     <summary>How these numbers are worked out</summary>
     <p>Each FMS logs on the FMS Workload website. Clinical cases carry a complexity multiplier: ×1 less complex, ×1.5 moderately complex, ×2 very complex. Weighted cases are cases multiplied by their complexity. Admin / others work (meetings, CME and teaching, research, audits, management work, QA/QI, others) is logged as time.</p>
-    <p>Clinical days are working days (weekdays minus the public holidays in the master's Holidays tab) minus leave, flexi days, outstation, courses / conferences and meetings (8 hours count as one day), plus extended-hours and weekend clinics. "Per clinical day" divides weighted cases by these days. "Overall score" is clinical time (weighted cases × minutes per weighted case, set in the Roles tab, default 15) plus admin / others time, divided by the time at work (days present × 8 hours, plus extended hours); 100% means fully occupied. The clinical score divides clinical time by the clinical share of that time after role adjustment. "Role-adjusted" also takes off each role's protected time (HOC, district or state FMS, consultant, advanced training, area of interest), set in the master's hidden Roles tab; roles add up, with a minimum clinical share.</p>
+    <p>Clinical days are working days (weekdays minus the public holidays in the master's Holidays tab) minus leave, flexi days, outstation, courses / conferences and meetings (8 hours count as one day), plus extended-hours and weekend clinics. "Per clinical day" divides weighted cases by these days. "Overall score" is clinical time (weighted cases × minutes per weighted case, set in the Roles tab, default 15) plus admin / others time, divided by the time at work (days present × 8 hours, plus extended hours); 100% means fully occupied. The clinical score divides clinical time by the time at work. Roles (HOC, State FMS, District FMS, Deputy Head of Service) are shown for each FMS but are not weighted for now, so every FMS is compared on the same basis.</p>
     <p>Per resident FMS figures divide by the resident FMS on the current roster for that district, clinic or FMS, so a clinic with more FMS is not simply counted as busier. The marker on each card's bar is the average for the level above. Clinical hours count only cases where the FMS entered a time. Patient identifiers and notes are never sent to these sheets.</p>
   </details>
   </div>
@@ -663,10 +663,14 @@ window.dash=(function(){
     const p=k=>{const x=roles.find(o=>o.role.toLowerCase()===k.toLowerCase());return x?x.pct:0};
     const pos=String(r.position||''),aoi=String(r.aoi||''),hit=[];
     if(/state fms/i.test(pos))hit.push('State FMS'); if(/district fms/i.test(pos))hit.push('District FMS');
-    if(/\bhoc\b|head of clinic/i.test(pos))hit.push('HOC'); if(/deputy/i.test(pos))hit.push('Deputy'); if(/consultant/i.test(pos))hit.push('Consultant');
+    if(/\bhoc\b|head of clinic/i.test(pos))hit.push('HOC'); if(/deputy/i.test(pos))hit.push('Deputy Head of Service'); if(/consultant/i.test(pos))hit.push('Consultant');
+    // Role weighting is paused: roles are shown but no protected time is taken off (clinical share stays 100%).
+    // To bring it back later, set ROLE_WEIGHTING=true; the percentages are still in the master's Roles tab.
+    const ROLE_WEIGHTING=false;
+    if(!ROLE_WEIGHTING) return {roles:hit,share:1};
     if(/^advanced training/i.test(aoi))hit.push(/in training/i.test(aoi)?'Advanced training (in training)':'Advanced training (completed)');
     else if(/^area of interest/i.test(aoi))hit.push('Area of interest');
-    const min=p('Minimum clinical share %')||40, prot=hit.reduce((a,k)=>a+p(k),0);
+    const min=p('Minimum clinical share %')||40, prot=hit.reduce((a,k)=>a+p(k==='Deputy Head of Service'?'Deputy':k),0);
     return {roles:hit,share:Math.max(min,100-prot)/100};
   };
   window.fwAvail=function(month,resident,leave,holidays,mgmtmix,roles){
@@ -757,7 +761,7 @@ window.dash=(function(){
     fn:(fms_month)=>{const s=window.fwScope(); if(!s.fms) return []; const ms=window.fwLast12(window.fwEndMonth(fms_month)); const l=window.fwWindow(fms_month,s,ms); const a=window.fwAgg(l); return [Object.assign({months:new Set(l.map(r=>r.month)).size},a)]}});
 
   dash.calc('scope_totals',{inputs:['fms_month','roster','leave','holidays','mgmtmix','roles'],title:'Totals for the chosen month and scope',
-    description:'Sums the FMS-month rows for the chosen month, district, clinic and FMS, and compares with the month before. Clinical days are working days (weekdays minus public holidays) minus leave, flexi days, outstation, courses and meetings (8 hours = 1 day), plus extended hours. Role-adjusted figures also take off each role\'s protected time.',
+    description:'Sums the FMS-month rows for the chosen month, district, clinic and FMS, and compares with the month before. Clinical days are working days (weekdays minus public holidays) minus leave, flexi days, outstation, courses and meetings (8 hours = 1 day), plus extended hours.',
     fn:(fms_month, roster, leave, holidays, mgmtmix, roles)=>{
       const s=window.fwScope(), month=s.month||window.fwLatest(fms_month), prev=window.fwPrev(month);
       const res=roster.filter(r=>r.status.toLowerCase()==='resident'&&window.fwInScope(r,s,'name')).length;
@@ -1004,7 +1008,6 @@ window.dash=(function(){
   let unitsAnimated=false, metric='fms';
   const MET={fms:{f:'w_per_fms',avg:'w_per_fms',lab:'weighted / FMS',long:'weighted cases per resident FMS',fmt:v=>fmt1(v)},
     cday:{f:'w_per_cday',avg:'w_per_cday',lab:'weighted / clinical day',long:'weighted cases per clinical day',fmt:v=>fmt2(v)},
-    fte:{f:'w_per_fte',avg:'w_per_fte',lab:'role-adjusted / clinical day',long:'weighted cases per role-adjusted clinical day',fmt:v=>fmt2(v)},
     score:{f:'overall',avg:'overall',lab:'% overall score',long:'overall workload score (clinical + admin time out of time at work)',fmt:v=>fmt0(v)+'%'}};
   document.querySelectorAll('[data-metric]').forEach(b=>b.addEventListener('click',()=>{metric=b.dataset.metric;
     document.querySelectorAll('[data-metric]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
@@ -1046,7 +1049,7 @@ window.dash=(function(){
     rows.forEach(d=>{
       const tr=h('tr'); tr.setAttribute('data-key',encodeURIComponent(d.key));
       if(d.level!=='fms'||!s.fms){tr.className='go';tr.tabIndex=0;tr.onclick=()=>drill(d);tr.onkeydown=e=>{if(e.key==='Enter')drill(d)}}
-      [d.name,fmt0(d.resident),fmt0(d.logging),fmt0(d.raw),fmt1(d.weighted),fmt1(d.w_per_fms),fmt2(d.avg_cx),fmt1(d.clin_h),fmt1(d.mgmt_h),String(d.mgmt_share),fmt0(d.days),fmt1(d.clin_days),fmt2(d.w_per_cday),fmt2(d.w_per_fte),fmt0(d.overall)+'%',fmt0(d.clin_score)+'%']
+      [d.name,fmt0(d.resident),fmt0(d.logging),fmt0(d.raw),fmt1(d.weighted),fmt1(d.w_per_fms),fmt2(d.avg_cx),fmt1(d.clin_h),fmt1(d.mgmt_h),String(d.mgmt_share),fmt0(d.days),fmt1(d.clin_days),fmt2(d.w_per_cday),fmt0(d.overall)+'%',fmt0(d.clin_score)+'%']
         .forEach((c,i)=>{const td=h('td',i===2&&d.resident>0&&d.logging===0?'zero':'',c);tr.append(td)});
       tb.append(tr);
     });
@@ -1280,8 +1283,8 @@ window.dash=(function(){
     const p=person(), rs=p?window.fwRoleShare(p,rowsOf('roles')):{roles:[],share:1};
     const box=(lab,val,field,sub)=>{const c=h('div','fw-score');c.append(h('span','lab',lab),field?mark(h('b',null,val),'breakdown',field,null):h('b',null,val),h('span',null,sub));el.append(c)};
     box('Overall score · '+window.fwMonthShort(t.month),fmt0(r.overall)+'%','overall',fmt1(r.clin_eq_h)+' h clinical + '+fmt1(r.mgmt_h)+' h admin of '+fmt1(r.avail_h)+' h at work');
-    box('Clinical score, role-adjusted',fmt0(r.clin_score)+'%','clin_score','Clinical time out of the '+Math.round(rs.share*100)+'% clinical share');
-    box('Roles counted',rs.roles.length?rs.roles.join(', '):'Resident FMS',null,'Clinical share '+Math.round(rs.share*100)+'% (protected time from the Roles tab)');
+    box('Clinical score',fmt0(r.clin_score)+'%','clin_score','Clinical time out of the time at work');
+    box('Role',rs.roles.length?rs.roles.join(', '):'Resident FMS',null,'No role weighting applied for now');
   });
 
   // ---- clinical days, manpower, away ----
