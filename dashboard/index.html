@@ -488,6 +488,12 @@ window.dash=(function(){
     </div>
   </section>
 
+  <section class="fw-card" id="aoiCard">
+    <div class="fw-cardhead"><h2 id="hAoi">Advanced training &amp; AOI work</h2><span class="fw-win">Last 12 months</span></div>
+    <div data-draw="aoiState" data-source="aoi_state"></div>
+    <p class="fw-note">Logged by FMS with an AOI section (e.g. dermatology procedures, health informatics activities). These cases and hours are also counted in the normal workload above.</p>
+  </section>
+
   <section class="fw-grid2" id="trends">
     <div class="fw-card" id="cardTrendCases">
       <div class="fw-cardhead"><h2 id="hTrendCases">Cases, last 12 months</h2></div>
@@ -551,6 +557,7 @@ window.dash=(function(){
           <div class="fw-tree" data-draw="fmsCtTree" data-source="fms_ct"></div></div>
         <div class="fw-card" style="background:var(--color-bg)"><h3>Top diagnoses</h3><ol class="fw-rank" data-draw="fmsDx" data-source="fms_dx"></ol></div>
         <div class="fw-card" style="background:var(--color-bg)"><h3>Admin / others time</h3><ol class="fw-rank" data-draw="fmsMgmt" data-source="fms_mgmt"></ol></div>
+        <div class="fw-card" style="background:var(--color-bg)" hidden><h3>AOI / sub-specialty work</h3><ol class="fw-rank" data-draw="fmsAoi" data-source="fms_aoi"></ol></div>
       </div>
       <div class="fw-cardhead"><h3>Colleagues at <span data-draw="pClinic2">—</span></h3></div>
       <div class="fw-nl" data-draw="pColleagues" data-source="dir_cards"></div>
@@ -633,11 +640,11 @@ window.dash=(function(){
   dash.loader('dx',{description:'One row per FMS, month and diagnosis, with case counts and weighted cases.',fn:({answer})=>brk(answer,['fms','clinic','diagnosis','cases','weighted','district'],
     r=>({fms:String(r[1]).trim(),clinic:String(r[2]||'').trim(),diagnosis:String(r[3]||'').trim(),cases:num(r[4]),weighted:num(r[5]),district:String(r[6]||'').trim()}))});
   dash.loader('casetypes',{description:'One row per FMS, month and case type (OPD or MCH tag), with case counts and weighted cases.',fn:({answer})=>brk(answer,['fms','clinic','group','casetype','cases','weighted','district'],
-    r=>{const t=String(r[3]||'').trim(),m=/^(OPD|MCH):\s*(.+)$/.exec(t);return {fms:String(r[1]).trim(),clinic:String(r[2]||'').trim(),group:m?m[1]:'OPD',casetype:m?m[2]:t,cases:num(r[4]),weighted:num(r[5]),district:String(r[6]||'').trim()}})});
+    r=>{const t=String(r[3]||'').trim(),m=/^(OPD|MCH|AOI [^:]+):\s*(.+)$/.exec(t);return {fms:String(r[1]).trim(),clinic:String(r[2]||'').trim(),group:m?m[1]:'OPD',casetype:m?m[2]:t,cases:num(r[4]),weighted:num(r[5]),district:String(r[6]||'').trim()}})});
   dash.loader('casemix',{description:'One row per FMS, month, case type and complexity, with case counts and weighted cases.',fn:({answer})=>brk(answer,['fms','clinic','activity','complexity','cases','weighted','district'],
     r=>({fms:String(r[1]).trim(),clinic:String(r[2]||'').trim(),activity:(a=>a==='MO consultation'?'Clinical consultation':a)(String(r[3]||'').trim()),complexity:String(r[4]||'').trim(),cases:num(r[5]),weighted:num(r[6]),district:String(r[7]||'').trim()}))});
-  dash.loader('mgmtmix',{description:'One row per FMS, month and management activity, with sessions and hours.',fn:({answer})=>brk(answer,['fms','clinic','activity','sessions','hours','district'],
-    r=>({fms:String(r[1]).trim(),clinic:String(r[2]||'').trim(),activity:String(r[3]||'').trim(),sessions:num(r[4]),hours:num(r[5]),district:String(r[6]||'').trim()}))});
+  dash.loader('mgmtmix',{description:'One row per FMS, month and management activity, with sessions and hours.',fn:({answer})=>brk(answer,['fms','clinic','activity','aoi','sessions','hours','district'],
+    r=>{const a=String(r[3]||'').trim(),ao=/^AOI /.test(a)?a:'';return {fms:String(r[1]).trim(),clinic:String(r[2]||'').trim(),activity:ao?'Others':a,aoi:ao,sessions:num(r[4]),hours:num(r[5]),district:String(r[6]||'').trim()}})});
 
   // ---- leave, holidays, roles ----
   function toYMD(v){const s=String(v==null?'':v).trim();let m=/^(\d{4})-(\d{2})-(\d{2})/.exec(s);if(m)return m[1]+'-'+m[2]+'-'+m[3];
@@ -741,14 +748,35 @@ window.dash=(function(){
   };
   window.fwEndMonth=function(fm){const s=window.fwScope();return s.month||window.fwLatest(fm)};
 
+  // ---- advanced training / AOI work (tags 'AOI <area>: ...' on cases; 'AOI <area>: <activity>' on admin time) ----
+  window.fwStdCt=rows=>rows.filter(r=>r.group==='OPD'||r.group==='MCH');
+  window.fwAoi=function(ct,mg){
+    const out=new Map(), g=(r,area)=>{const k=r.district+'|'+r.fms+'|'+area;let o=out.get(k);if(!o){o={fms:r.fms,district:r.district,clinic:r.clinic,area,cases:0,weighted:0,procs:0,hours:0,items:new Map()};out.set(k,o)}return o};
+    ct.forEach(r=>{const m=/^AOI (.+)$/.exec(r.group||'');if(!m)return;const o=g(r,m[1]);
+      if(/^case$/i.test(r.casetype)){o.cases+=r.cases;o.weighted+=r.weighted}else{o.procs+=r.cases;const it=o.items.get('p|'+r.casetype)||{label:r.casetype,kind:'proc',n:0};it.n+=r.cases;o.items.set('p|'+r.casetype,it)}});
+    mg.forEach(r=>{const m=/^AOI ([^:]+):\s*(.+)$/.exec(r.aoi||'');if(!m)return;const o=g(r,m[1]);o.hours+=r.hours;
+      const it=o.items.get('t|'+m[2])||{label:m[2],kind:'time',n:0};it.n+=r.hours;o.items.set('t|'+m[2],it)});
+    return [...out.values()];
+  };
+  dash.calc('aoi_state',{inputs:['casetypes','mgmtmix','fms_month'],title:'Advanced training and AOI work, last 12 months',
+    description:'For FMS with an AOI section: AOI cases, AOI procedures and AOI admin hours over the 12 months ending at the chosen month, in the chosen district or clinic. These are also counted in the normal workload.',
+    fn:(casetypes,mgmtmix,fms_month)=>{const s=Object.assign({},window.fwScope(),{fms:''}),ms=window.fwLast12(window.fwEndMonth(fms_month));
+      return window.fwAoi(window.fwWindow(casetypes,s,ms),window.fwWindow(mgmtmix,s,ms)).map(o=>({fms:o.fms,clinic:o.clinic,district:o.district,area:o.area,cases:o.cases,procs:o.procs,hours:r1(o.hours),
+        top:[...o.items.values()].sort((a,b)=>b.n-a.n).slice(0,3).map(x=>x.label).join(', ')})).sort((a,b)=>a.area.localeCompare(b.area)||b.cases-a.cases||b.hours-a.hours)}});
+  dash.calc('fms_aoi',{inputs:['casetypes','mgmtmix','fms_month'],title:'AOI work for the chosen FMS, last 12 months',
+    description:'This FMS\'s AOI cases, procedures and AOI admin hours over the 12 months ending at the chosen month.',
+    fn:(casetypes,mgmtmix,fms_month)=>{const s=window.fwScope();if(!s.fms)return [];const ms=window.fwLast12(window.fwEndMonth(fms_month)),out=[];
+      window.fwAoi(window.fwWindow(casetypes,s,ms),window.fwWindow(mgmtmix,s,ms)).forEach(o=>{if(o.cases)out.push({label:o.area+' cases',kind:'case',n:o.cases});
+        const it=[...o.items.values()];it.filter(x=>x.kind==='proc').sort((a,b)=>b.n-a.n).concat(it.filter(x=>x.kind==='time').sort((a,b)=>b.n-a.n)).forEach(x=>out.push({label:x.label,kind:x.kind,n:x.kind==='time'?r1(x.n):x.n}))});
+      return out}});
   dash.calc('top_dx',{inputs:['dx','fms_month'],title:'Top diagnoses this month',description:'The ten diagnoses logged most often in the chosen month and scope. A case with two diagnoses counts once for each.',
     fn:(dx, fms_month)=>window.fwTopDx(window.fwWindow(dx,window.fwScope(),[window.fwEndMonth(fms_month)]))});
   dash.calc('case_mix',{inputs:['casemix','fms_month'],title:'Activity and complexity this month',description:'Cases by activity (FMS case, clinical consultation, procedure, extended hours / weekend clinic) and by complexity, for the chosen month and scope.',
     fn:(casemix, fms_month)=>window.fwMix(window.fwWindow(casemix,window.fwScope(),[window.fwEndMonth(fms_month)]))});
   dash.calc('ct_mix',{inputs:['casetypes','fms_month'],title:'Case types this month',description:'Cases tagged with each OPD or MCH case type in the chosen month and scope. Share is out of all clinical cases; a case with several tags counts once for each.',
-    fn:(casetypes, fms_month)=>{const s=window.fwScope(),ms=[window.fwEndMonth(fms_month)];return window.fwCt(window.fwWindow(casetypes,s,ms),window.fwAgg(window.fwWindow(fms_month,s,ms)).raw)}});
+    fn:(casetypes, fms_month)=>{const s=window.fwScope(),ms=[window.fwEndMonth(fms_month)];return window.fwCt(window.fwWindow(window.fwStdCt(casetypes),s,ms),window.fwAgg(window.fwWindow(fms_month,s,ms)).raw)}});
   dash.calc('fms_ct',{inputs:['casetypes','fms_month'],title:'Case types for the chosen FMS, last 12 months',description:'This FMS\'s cases by OPD or MCH case type over the 12 months ending at the chosen month.',
-    fn:(casetypes, fms_month)=>{const s=window.fwScope(); if(!s.fms) return []; const ms=window.fwLast12(window.fwEndMonth(fms_month)); return window.fwCt(window.fwWindow(casetypes,s,ms),window.fwAgg(window.fwWindow(fms_month,s,ms)).raw)}});
+    fn:(casetypes, fms_month)=>{const s=window.fwScope(); if(!s.fms) return []; const ms=window.fwLast12(window.fwEndMonth(fms_month)); return window.fwCt(window.fwWindow(window.fwStdCt(casetypes),s,ms),window.fwAgg(window.fwWindow(fms_month,s,ms)).raw)}});
   dash.calc('mgmt_mix',{inputs:['mgmtmix','fms_month'],title:'Admin / others time by activity this month',description:'Admin / others hours and sessions by activity, for the chosen month and scope.',
     fn:(mgmtmix, fms_month)=>window.fwMgmt(window.fwWindow(mgmtmix,window.fwScope(),[window.fwEndMonth(fms_month)]))});
   dash.calc('fms_dx',{inputs:['dx','fms_month'],title:'Top diagnoses for the chosen FMS, last 12 months',description:'The ten diagnoses this FMS logged most often over the 12 months ending at the chosen month.',
@@ -1116,6 +1144,13 @@ window.dash=(function(){
   const mgOpt={v:r=>r.hours,label:r=>r.activity,empty:'No admin / others activities logged for this view yet.',color:()=>dash.colors[1],value:r=>[[fmt1(r.hours)+' h','hours'],[r.share+'%','share']]};
   D('topDx',el=>rankList(el,'top_dx',dxOpt)); D('fmsDx',el=>rankList(el,'fms_dx',dxOpt));
   D('mgmtMix',el=>rankList(el,'mgmt_mix',mgOpt)); D('fmsMgmt',el=>rankList(el,'fms_mgmt',mgOpt));
+  const aoiOpt={v:r=>r.n,label:r=>r.label,empty:'No AOI work logged yet.',color:r=>r.kind==='time'?dash.colors[1]:dash.colors[0],value:r=>[[r.kind==='time'?fmt1(r.n)+' h':fmt0(r.n)+(r.kind==='case'?' cases':''),'n']]};
+  D('fmsAoi',el=>{const rows=rowsOf('fms_aoi'),p=person(),card=el.closest('.fw-card');if(card)card.hidden=!rows.length&&!(p&&p.aoi&&!/^planned/i.test(p.aoi));rankList(el,'fms_aoi',aoiOpt)});
+  D('aoiState',el=>{const rows=rowsOf('aoi_state');el.replaceChildren();
+    if(!rows.length){emptyMsg(el,'aoi_state','No AOI work logged yet. FMS with an AOI section log it on the FMS Workload site.');return}
+    const t=h('table'),th=h('thead'),hr=h('tr'),tb=h('tbody');['FMS','Clinic','AOI','AOI cases','Procedures','AOI hours','Most logged'].forEach(x=>hr.append(h('th',null,x)));th.append(hr);
+    rows.forEach((r,i)=>{const tr=h('tr');[[r.fms],[r.clinic],[r.area],[fmt0(r.cases),'cases'],[fmt0(r.procs),'procs'],[fmt1(r.hours),'hours'],[r.top||'—']].forEach(([v,f])=>{const td=h('td');td.append(f?mark(h('span',null,v),'aoi_state',f,i):v);tr.append(td)});tb.append(tr)});
+    t.append(th,tb);const w=h('div','fw-tablewrap');w.append(t);el.append(w)});
 
   // ---- case types treemap ----
   function tree(el,id){
