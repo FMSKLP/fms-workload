@@ -336,6 +336,8 @@ td.act .acts{display:inline-flex;gap:6px}
 .dxquick:empty{display:none}
 .qchip{border:1px dashed var(--line);background:transparent;border-radius:999px;padding:3px 10px;font-size:.82rem;color:var(--muted)}
 .qchip:hover{border-color:var(--accent);color:var(--ink)}
+.aoibox{border:1px dashed var(--accent);border-radius:12px;padding:10px 12px;display:grid;gap:8px}
+.aoibox .ctadd[hidden],.aoibox .aoiprocs[hidden]{display:none}
 .qdet{display:inline-flex;align-items:center;padding:0;max-width:100%}
 .qdet button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;padding:4px 4px 4px 10px;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .qdet button+button{padding:4px 9px 4px 4px;flex:none}
@@ -543,6 +545,7 @@ td.act .acts{display:inline-flex;gap:6px}
             </div>
             <span class="hint">One patient can be several, e.g. NCD + Men's Health + TB clinic.</span>
           </div>
+          <div class="field aoibox" id="aoiClin" hidden></div>
           <div class="field"><span class="flabel" id="cxLbl">Complexity of case <span class="req">*</span></span>
             <div class="cx" role="radiogroup" aria-labelledby="cxLbl">
               <label><input type="radio" name="cx" id="cx1" value="1" checked><span class="t">Less complex</span><span class="mult">× 1</span></label>
@@ -577,6 +580,7 @@ td.act .acts{display:inline-flex;gap:6px}
             <div class="field"><label for="nDate">Date <span class="req">*</span></label><input type="date" id="nDate" required><span class="hint">Backdating allowed.</span></div>
             <div class="field"><label for="nType">Activity <span class="req">*</span></label><select id="nType" required></select></div>
           </div>
+          <div class="field" id="nAoiWrap" hidden><label for="nAoiCat">AOI activity <span class="req">*</span></label><select id="nAoiCat"></select></div>
           <div class="field" id="nOtherWrap" hidden><label for="nOther">Please specify <span class="req">*</span></label><input id="nOther" placeholder="e.g. Community health talk"></div>
           <div class="field"><label for="nDetails">Details of activity <span class="req">*</span></label><textarea id="nDetails" placeholder="e.g. Monthly KK management meeting, chaired NCD agenda" required></textarea><div class="dxquick" id="nQuick" aria-label="Your usual activity details"></div><span class="hint">Tap a suggestion to fill it in, then edit if needed. What you type is remembered for next time.</span></div>
           <div class="field" id="nDaysWrap" hidden><label for="nDays">Duration (days) <span class="req">*</span></label>
@@ -1026,13 +1030,13 @@ const dxs=e=>Array.isArray(e.dx)?e.dx:(e.dx?[String(e.dx)]:[]);
 const dxStr=e=>dxs(e).join('; ');
 // case types: 'OPD: NCD' etc. Optional, several per patient.
 const CT_BASE={OPD:['NCD','CDC','Men\'s Health','Quit Smoking','ID Clinic','TB Clinic'],MCH:['Obstetric','Gynaecology','Child Health']};
-const tagsOf=e=>Array.isArray(e.tags)?e.tags.filter(t=>typeof t==='string'&&/^(OPD|MCH): ./.test(t)):[];
-const tagLabel=t=>t.replace(/^(OPD|MCH): /,'');
+const tagsOf=e=>Array.isArray(e.tags)?e.tags.filter(t=>typeof t==='string'&&/^(OPD|MCH|AOI [^:;]+): ./.test(t)):[];
+const tagLabel=t=>t.replace(/^(OPD|MCH): /,'').replace(/^AOI /,'');
 const tagStr=e=>tagsOf(e).join('; ');
 function ctAll(){const L={OPD:CT_BASE.OPD.slice(),MCH:CT_BASE.MCH.slice()};
   (state.ctList||[]).concat(...state.clinical.map(tagsOf)).forEach(t=>{const m=/^(OPD|MCH): (.+)$/.exec(t);if(m&&!L[m[1]].some(x=>x.toLowerCase()===m[2].toLowerCase()))L[m[1]].push(m[2])});return L}
 let pendingCt=[];
-function renderCt(){const L=ctAll();
+function renderCt(){renderAoiClin();const L=ctAll();
   ['OPD','MCH'].forEach(g=>{$('ct'+g).innerHTML=L[g].map(n=>{const v=g+': '+n;return `<label class="ct"><input type="checkbox" value="${esc(v)}"${pendingCt.includes(v)?' checked':''}><span>${esc(n)}</span></label>`}).join('')})}
 function parseTags(s){return String(s||'').split(/[;\n]/).map(x=>x.trim()).filter(Boolean).map(x=>{const m=/^(OPD|MCH)\s*[:\-·]\s*(.+)$/i.exec(x);if(m)return m[1].toUpperCase()+': '+m[2].trim();
   const k=x.toLowerCase();for(const g of ['OPD','MCH'])for(const n of CT_BASE[g])if(n.toLowerCase()===k)return g+': '+n;return 'OPD: '+x})}
@@ -1223,7 +1227,7 @@ function renderSettings(){
   set('sName',state.profile?.name||''); set('sKK',state.profile?.kk||'');
   set('sTW',state.targets.weighted||0); set('sTH',state.targets.hours||0);
   $('dxList').innerHTML=state.dxList.map(d=>`<option value="${esc(d)}"></option>`).join('');
-  renderQuick(); renderNQuick(); renderDxManage(); renderSync();
+  renderQuick(); buildNType(); renderNQuick(); renderDxManage(); renderSync();
 }
 // ---- diagnoses: chip input, quick picks, managed list ----
 let pendingDx=[];
@@ -1236,7 +1240,7 @@ function renderChips(){
 function renderQuick(){
   const cutoff=ymd(new Date(now.getFullYear(),now.getMonth(),now.getDate()-90));
   const cnt={}; state.clinical.forEach(e=>{if(e.date>=cutoff&&!e.example)dxs(e).forEach(d=>{const k=dxKey(d);(cnt[k]=cnt[k]||{name:d,n:0}).n++})});
-  let picks=Object.values(cnt).sort((a,b)=>b.n-a.n).map(x=>x.name);
+  let picks=aoiDxFirst(Object.values(cnt).sort((a,b)=>b.n-a.n).map(x=>x.name));
   if(picks.length<8) picks=picks.concat(state.dxList.filter(d=>!picks.some(p=>dxKey(p)===dxKey(d))));
   picks=picks.filter(d=>!pendingDx.some(p=>dxKey(p)===dxKey(d))).slice(0,8);
   $('dxQuick').innerHTML=picks.map(d=>`<button type="button" class="qchip" data-qdx="${esc(d)}">+ ${esc(d)}</button>`).join('');
@@ -1403,14 +1407,14 @@ $('clinForm').addEventListener('submit',ev=>{
   $('cErr').textContent='';
   const sc=calcScore(calc);
   const cmin=parseInt($('cMin').value,10);
-  const rec={date,type,ic4:ic4||'',dx:pendingDx.slice(),cx,mins:cmin>0?cmin:undefined,note:$('cNote').value.trim(),tags:pendingCt.length?pendingCt.slice():undefined};
+  const rec={date,type,ic4:ic4||'',dx:pendingDx.slice(),cx,mins:cmin>0?cmin:undefined,note:$('cNote').value.trim(),tags:(t=>t.length?t:undefined)(pendingCt.concat(aoiTags()))};
   if(sc!==null&&tierOf(sc)===cx) rec.calc={t:calc.t,p:calc.p,r:calc.r,score:sc}; else rec.calc=undefined;
   const wasEdit=editing&&editing.kind==='clin'&&state.clinical.find(e=>e.id===editing.id);
   if(wasEdit) Object.assign(wasEdit,rec); else state.clinical.push({id:uid(),...rec});
   const added=pendingDx.filter(d=>addToList(d));
   if(wasEdit) endEdit();
   save(); goToDate(date); if(reg!=='clin') reg='clin',$('regClin').setAttribute('aria-pressed',true),$('regNon').setAttribute('aria-pressed',false);
-  const nd=pendingDx.length, nt=pendingCt.length; pendingDx=[]; renderChips(); pendingCt=[];
+  const nd=pendingDx.length, nt=pendingCt.length; pendingDx=[]; renderChips(); pendingCt=[]; resetAoi();
   render();
   $('cIC').value='';$('cDx').value='';$('cNote').value='';$('cMin').value='';$('cx1').checked=true;resetCalc(false);
   toast('cToast',`${wasEdit?'Updated':'Saved'}: ${byId(CLIN,type).name}${ic4?` · ${ic4}`:''} · ${nd} diagnos${nd===1?'is':'es'} · ×${cx}${rec.calc?` (score ${rec.calc.score.toFixed(1)})`:''}${nt?` · ${nt} case type${nt===1?'':'s'}`:''}.${added.length?` Added ${added.length} new diagnos${added.length===1?'is':'es'} to your list.`:''}`);
@@ -1419,18 +1423,78 @@ $('clinForm').addEventListener('submit',ev=>{
 
 // management form
 $('nType').innerHTML=NONC.map(t=>`<option value="${t.id}">${t.name}${t.id==='oth'?' (please specify)':''}</option>`).join('');
-function nTypeUI(){const t=$('nType').value;$('nOtherWrap').hidden=t!=='oth';$('nDaysWrap').hidden=t!=='course';$('nTimeWrap').hidden=t==='course'}
+/* ---- Advanced training / area of interest (AOI): extra logging for FMS with a sub-specialty ---- */
+const AOI_DEF={
+  derm:{name:'Dermatology',
+    procs:['Skin paring','Intralesional triamcinolone','Cryotherapy (Cryodip)','Cryotherapy (Cryospray)','Electrocautery','Dermoscopic examination',"Wood's lamp examination",'Skin scraping for microscopic examination','Skin scraping for fungal culture','Hair sampling for fungal culture','Nail sampling for fungal culture','Wet wrap therapy','Tape test for microscopic examination'],
+    dx:['Atopic eczema','Contact dermatitis','Seborrhoeic dermatitis','Psoriasis','Acne vulgaris','Tinea corporis','Tinea cruris','Tinea pedis','Tinea capitis','Onychomycosis','Pityriasis versicolor','Scabies','Viral warts','Molluscum contagiosum','Urticaria','Vitiligo','Melasma','Seborrhoeic keratosis','Keloid','Alopecia areata','Impetigo','Lichen simplex chronicus'],
+    acts:['Teaching','CME / talk','Audit / research','Others'],det:[]},
+  hi:{name:'Health Informatics',procs:[],dx:[],
+    acts:['Consultation','Clinical tool development','National dashboard','Events','Others'],det:['EMR','CCMS','Discussion with DHRi']}
+};
+// who has which AOI, by FMS ID (add more here as other AOIs are set up)
+const AOI_BY_ID={FMS58:['derm'],FMS11:['hi']};
+function myAoi(){const id=state.profile&&state.profile.fmsId;return (AOI_BY_ID[id]||[]).filter(k=>AOI_DEF[k]).map(k=>Object.assign({k},AOI_DEF[k]))}
+const aoiTag=(k,x)=>'AOI '+AOI_DEF[k].name+': '+x;
+var pendingAoi={};
+function resetAoi(){pendingAoi={};renderAoiClin()}
+function aoiTags(){const t=[];Object.keys(pendingAoi).forEach(k=>{const o=pendingAoi[k];if(!AOI_DEF[k])return;if(o.on||o.procs.length)t.push(aoiTag(k,'Case'));o.procs.forEach(p=>t.push(aoiTag(k,p)))});return t}
+function loadAoi(e){pendingAoi={};const tg=Array.isArray(e.tags)?e.tags:[];
+  Object.keys(AOI_DEF).forEach(k=>{const pre='AOI '+AOI_DEF[k].name+': ';const mine=tg.filter(t=>typeof t==='string'&&t.startsWith(pre)).map(t=>t.slice(pre.length));
+    if(mine.length)pendingAoi[k]={on:true,procs:mine.filter(x=>x!=='Case')}});
+  renderAoiClin()}
+function aoiProcList(k){const L=AOI_DEF[k].procs.slice(),seen=new Set(L.map(x=>x.toLowerCase()));const pre='AOI '+AOI_DEF[k].name+': ';
+  ((state.aoiProcs||{})[k]||[]).concat(...state.clinical.map(e=>(Array.isArray(e.tags)?e.tags:[]).filter(t=>typeof t==='string'&&t.startsWith(pre)).map(t=>t.slice(pre.length)))).forEach(x=>{if(x!=='Case'&&!seen.has(x.toLowerCase())){seen.add(x.toLowerCase());L.push(x)}});return L}
+function seedAoiDx(){let ch=false;state.aoiSeed=state.aoiSeed||{};myAoi().forEach(a=>{if(state.aoiSeed[a.k]||!a.dx.length)return;a.dx.forEach(d=>{if(addToList(d))ch=true});state.aoiSeed[a.k]=1;ch=true});if(ch)save()}
+function renderAoiClin(){const box=$('aoiClin');if(!box)return;const L=myAoi().filter(a=>a.procs.length);box.hidden=!L.length;if(!L.length){box.innerHTML='';return}
+  seedAoiDx();const isProc=$('cType').value==='proc';
+  box.innerHTML=L.map(a=>{const o=pendingAoi[a.k]||{on:false,procs:[]};const show=isProc||o.procs.length;
+    return `<span class="flabel">AOI: ${esc(a.name)} <span class="hint" style="font-weight:400">optional · only you see this</span></span>
+    <div class="ctchips"><label class="ct"><input type="checkbox" data-aoicase="${a.k}"${o.on||o.procs.length?' checked':''}><span>${esc(a.name)} case</span></label></div>
+    <div class="ctgroup aoiprocs"${show?'':' hidden'}><span class="ctg">Procedures</span><div class="ctchips">${aoiProcList(a.k).map(p=>`<label class="ct"><input type="checkbox" data-aoiproc="${a.k}" value="${esc(p)}"${o.procs.includes(p)?' checked':''}><span>${esc(p)}</span></label>`).join('')}</div></div>
+    <div class="ctadd"${show?'':' hidden'}><input data-aoinew="${a.k}" maxlength="50" placeholder="Add your own procedure" autocomplete="off" enterkeyhint="done"><button type="button" class="btn sm" data-aoiadd="${a.k}">Add</button></div>
+    <span class="hint">Tick for ${esc(a.name.toLowerCase())} cases. Procedures appear when Activity is Procedure; pick all that were done. These are counted on top of the normal workload.</span>`}).join('');
+}
+function aoiAddProc(k){const inp=document.querySelector(`[data-aoinew="${k}"]`);if(!inp)return;const v=inp.value.replace(/[;:\u0000-\u001F]/g,' ').replace(/\s+/g,' ').trim().slice(0,50);if(!v)return;
+  const hit=aoiProcList(k).find(x=>x.toLowerCase()===v.toLowerCase())||v;state.aoiProcs=state.aoiProcs||{};const own=state.aoiProcs[k]||(state.aoiProcs[k]=[]);
+  if(!AOI_DEF[k].procs.includes(hit)&&!own.includes(hit))own.push(hit);const o=pendingAoi[k]||(pendingAoi[k]={on:true,procs:[]});o.on=true;if(!o.procs.includes(hit))o.procs.push(hit);save();renderAoiClin();renderQuick()}
+$('aoiClin').addEventListener('change',e=>{const t=e.target;
+  if(t.dataset.aoicase){const k=t.dataset.aoicase,o=pendingAoi[k]||(pendingAoi[k]={on:false,procs:[]});o.on=t.checked;if(!t.checked)o.procs=[];renderAoiClin();renderQuick()}
+  else if(t.dataset.aoiproc){const k=t.dataset.aoiproc,o=pendingAoi[k]||(pendingAoi[k]={on:false,procs:[]});if(t.checked){if(!o.procs.includes(t.value))o.procs.push(t.value);o.on=true}else o.procs=o.procs.filter(x=>x!==t.value);renderAoiClin();renderQuick()}});
+$('aoiClin').addEventListener('click',e=>{const b=e.target.closest('[data-aoiadd]');if(b)aoiAddProc(b.dataset.aoiadd)});
+$('aoiClin').addEventListener('keydown',e=>{const t=e.target;if(t.dataset&&t.dataset.aoinew&&e.key==='Enter'){e.preventDefault();aoiAddProc(t.dataset.aoinew)}});
+$('cType').addEventListener('change',renderAoiClin);
+// diagnoses: when an AOI case is ticked, show that area's usual diagnoses first
+function aoiDxFirst(picks){const k=Object.keys(pendingAoi).find(x=>pendingAoi[x].on||pendingAoi[x].procs.length);if(!k||!AOI_DEF[k])return picks;
+  const tag=aoiTag(k,'Case'),cnt={};state.clinical.forEach(e=>{if(e.example||!Array.isArray(e.tags)||!e.tags.includes(tag))return;dxs(e).forEach(d=>{const kk=dxKey(d);(cnt[kk]=cnt[kk]||{name:d,n:0}).n++})});
+  const first=Object.values(cnt).sort((a,b)=>b.n-a.n).map(x=>x.name).concat(AOI_DEF[k].dx),out=[],seen=new Set();
+  first.concat(picks).forEach(d=>{const kk=dxKey(d);if(!seen.has(kk)){seen.add(kk);out.push(d)}});return out}
+// admin / others: AOI activities
+let nTypeSig='';
+function buildNType(){const A=myAoi(),sig=A.map(a=>a.k).join(',');if(sig===nTypeSig&&$('nType').options.length)return;nTypeSig=sig;const v=$('nType').value;
+  $('nType').innerHTML=NONC.map(t=>`<option value="${t.id}">${t.name}${t.id==='oth'?' (please specify)':''}</option>`).join('')+A.map(a=>`<option value="aoi:${a.k}">AOI: ${esc(a.name)}</option>`).join('');
+  if(v&&[...$('nType').options].some(o=>o.value===v))$('nType').value=v;nTypeUI()}
+function aoiTypeUI(t){const a=String(t||'').startsWith('aoi:')&&AOI_DEF[t.slice(4)];$('nAoiWrap').hidden=!a;if(!a)return;
+  const cur=$('nAoiCat').value;$('nAoiCat').innerHTML=a.acts.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('');if(a.acts.includes(cur))$('nAoiCat').value=cur}
+function aoiOther(t){const a=String(t||'').startsWith('aoi:')&&AOI_DEF[t.slice(4)];return a?'AOI '+a.name+': '+$('nAoiCat').value:''}
+function aoiEditLoad(n){const m=/^AOI (.+?): (.+)$/.exec(n.type==='oth'?(n.other||''):'');if(!m)return;const a=myAoi().find(x=>x.name===m[1]);if(!a)return;
+  $('nType').value='aoi:'+a.k;nTypeUI();if(!a.acts.includes(m[2]))$('nAoiCat').insertAdjacentHTML('beforeend',`<option value="${esc(m[2])}">${esc(m[2])}</option>`);$('nAoiCat').value=m[2];$('nOther').value=''}
+$('nAoiCat').addEventListener('change',()=>renderNQuick());
+
+function nTypeUI(){const t=$('nType').value;aoiTypeUI(t);$('nOtherWrap').hidden=t!=='oth';$('nDaysWrap').hidden=t!=='course';$('nTimeWrap').hidden=t==='course'}
 $('nType').addEventListener('change',nTypeUI);
 const DET_BASE={meet:['KK management meeting','District FMS meeting','State FMS meeting','Case conference'],cme:['CME presentation','Journal club','Case discussion'],teach:['Teaching medical officers','Teaching paramedics / nurses','Teaching medical students'],course:['Course','Conference','Workshop'],res:['Research proposal','Data collection','Manuscript writing'],audit:['Clinical audit data collection','Audit report'],mgmt:['Clinic management work','Staff roster','KPI review'],qa:['QA / QI project','KPI data review'],oth:[]};
 const detNorm=d=>String(d||'').trim().replace(/\s+/g,' ');
 function renderNQuick(){
   const el=$('nQuick'); if(!el) return;
-  const t=$('nType').value, hide=state.detHide||[], cur=detNorm($('nDetails').value).toLowerCase();
+  const t=$('nType').value, ao=aoiOther(t), kt=ao||t, hide=state.detHide||[], cur=detNorm($('nDetails').value).toLowerCase();
   const cut=ymd(new Date(now.getFullYear(),now.getMonth(),now.getDate()-365)), cnt={};
-  state.nonclinical.forEach(e=>{if(e.example||e.type!==t||e.date<cut)return;const d=detNorm(e.details);if(!d)return;const k=t+'|'+d.toLowerCase();
+  state.nonclinical.forEach(e=>{if(e.example||e.date<cut)return;
+    if(ao?(e.type!=='oth'||e.other!==ao):(e.type!==t||(t==='oth'&&/^AOI /.test(e.other||''))))return;
+    const d=detNorm(e.details);if(!d)return;const k=kt+'|'+d.toLowerCase();
     const c=cnt[k]||(cnt[k]={d,k,n:0,last:''});c.n++;if(e.date>c.last)c.last=e.date});
   let picks=Object.values(cnt).sort((a,b)=>b.n-a.n||b.last.localeCompare(a.last));
-  (DET_BASE[t]||[]).forEach(d=>{const k=t+'|'+d.toLowerCase();if(!cnt[k])picks.push({d,k})});
+  (ao?(AOI_DEF[t.slice(4)].det||[]):(DET_BASE[t]||[])).forEach(d=>{const k=kt+'|'+d.toLowerCase();if(!cnt[k])picks.push({d,k})});
   picks=picks.filter(x=>!hide.includes(x.k)&&x.d.toLowerCase()!==cur).slice(0,8);
   el.innerHTML=picks.map(x=>`<span class="qchip qdet"><button type="button" data-qdet="${esc(x.d)}" title="${esc(x.d)}">+ ${esc(x.d)}</button><button type="button" data-hdet="${esc(x.k)}" aria-label="Remove ${esc(x.d)} from suggestions">×</button></span>`).join('');
 }
@@ -1447,7 +1511,8 @@ const daysTxt=d=>`${+d} day${+d===1?'':'s'}`;
 document.querySelectorAll('[data-dur]').forEach(b=>b.onclick=()=>{const m=+b.dataset.dur;$('nH').value=Math.floor(m/60);$('nM').value=m%60});
 $('ncForm').addEventListener('submit',ev=>{
   ev.preventDefault();
-  const date=$('nDate').value, type=$('nType').value, other=$('nOther').value.trim(), details=$('nDetails').value.trim();
+  const date=$('nDate').value, details=$('nDetails').value.trim(); let type=$('nType').value, other=$('nOther').value.trim();
+  if(type.startsWith('aoi:')){const a=AOI_DEF[type.slice(4)];other=a?'AOI '+a.name+': '+$('nAoiCat').value:'';type='oth'}
   const days=type==='course'?Math.round((parseFloat($('nDays').value)||0)*2)/2:0;
   const mins=type==='course'?Math.round(days*HPD*60):(parseInt($('nH').value,10)||0)*60+(parseInt($('nM').value,10)||0);
   if(type==='course'&&(days<0.5||days>30)){$('nErr').textContent='Enter the number of days, from ½ to 30.';$('nDays').focus();return}
@@ -1462,7 +1527,7 @@ $('ncForm').addEventListener('submit',ev=>{
   if(wasEdit) endEdit();
   save(); goToDate(date); reg='non'; $('regClin').setAttribute('aria-pressed',false); $('regNon').setAttribute('aria-pressed',true);
   render();
-  $('nDetails').value='';$('nNote').value='';$('nOther').value='';
+  $('nDetails').value='';$('nNote').value='';$('nOther').value='';renderNQuick();
   toast('nToast',`${wasEdit?'Updated':'Saved'}: ${byId(NONC,type).name} · ${type==='course'?daysTxt(days)+' ('+fmtH(mins)+')':fmtH(mins)}.`);
 });
 
@@ -1492,14 +1557,14 @@ function startEdit(id){
   if(c){
     editing={kind:'clin',id}; setTab('clin');
     $('cDate').value=c.date; $('cType').value=c.type; $('cIC').value=c.ic4||'';
-    pendingDx=dxs(c).slice(); $('cDx').value=''; renderChips(); pendingCt=tagsOf(c).slice(); renderCt();
+    pendingDx=dxs(c).slice(); $('cDx').value=''; renderChips(); pendingCt=tagsOf(c).filter(t=>!/^AOI /.test(t)); loadAoi(c); renderCt();
     const r=document.querySelector(`input[name="cx"][value="${c.cx}"]`); if(r) r.checked=true;
     if(c.calc){calc={t:c.calc.t,p:c.calc.p,r:c.calc.r};renderCalc();$('calc').open=true}else resetCalc(false);
     $('cNote').value=c.note||''; $('cMin').value=+c.mins>0?c.mins:''; $('cErr').textContent='';
     $('cEditTxt').textContent=`Editing case from ${fmtDay(c.date)}${c.ic4?` · ${c.ic4}`:''}`; $('cEdit').hidden=false; $('cSubmit').textContent='Update case';
   } else if(n){
     editing={kind:'non',id}; setTab('non');
-    $('nDate').value=n.date; $('nType').value=byId(NONC,n.type)?n.type:'oth'; nTypeUI(); $('nOther').value=n.other||''; $('nDays').value=n.days||Math.max(0.5,Math.round(n.mins/(HPD*60)*2)/2);
+    $('nDate').value=n.date; $('nType').value=byId(NONC,n.type)?n.type:'oth'; nTypeUI(); $('nOther').value=n.other||''; aoiEditLoad(n); $('nDays').value=n.days||Math.max(0.5,Math.round(n.mins/(HPD*60)*2)/2);
     $('nDetails').value=n.details; $('nH').value=Math.floor(n.mins/60); $('nM').value=n.mins%60; $('nNote').value=n.note||''; $('nErr').textContent='';
     $('nEditTxt').textContent=`Editing ${byId(NONC,n.type)?.name||'activity'} from ${fmtDay(n.date)}`; $('nEdit').hidden=false; $('nSubmit').textContent='Update activity';
   } else return;
@@ -1511,7 +1576,7 @@ function endEdit(){
   $('cEdit').hidden=true; $('nEdit').hidden=true; $('cSubmit').textContent='Save case'; $('nSubmit').textContent='Save activity';
   return k;
 }
-function clearClin(){resetCalc(false);$('cMin').value='';$('cIC').value='';$('cDx').value='';$('cNote').value='';$('cx1').checked=true;$('cErr').textContent='';pendingDx=[];renderChips();pendingCt=[];renderCt();$('cDate').value=todayStr}
+function clearClin(){resetCalc(false);$('cMin').value='';$('cIC').value='';$('cDx').value='';$('cNote').value='';$('cx1').checked=true;$('cErr').textContent='';pendingDx=[];renderChips();pendingCt=[];resetAoi();renderCt();$('cDate').value=todayStr}
 function clearNon(){$('nDetails').value='';$('nNote').value='';$('nOther').value='';$('nErr').textContent='';$('nH').value=1;$('nM').value=0;$('nDays').value=1;$('nDate').value=todayStr}
 $('cCancel').onclick=()=>{endEdit();clearClin();render()};
 $('nCancel').onclick=()=>{endEdit();clearNon();render()};
