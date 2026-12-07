@@ -2367,7 +2367,7 @@ function applyLogin(j,prev){
   let got=0; const E=j.entries||{};
   (E.clinical||[]).forEach(e=>{ if(!e||!e.id||!e.date) return;
     if(!have.has(e.id)){ const rec={id:e.id,date:e.date,type:e.type,ic4:'',dx:Array.isArray(e.dx)?e.dx:[],cx:+e.cx||1,note:''};
-      if(+e.mins>0) rec.mins=+e.mins; if(e.calc) rec.calc=e.calc; if(Array.isArray(e.tags)&&e.tags.length) rec.tags=e.tags.filter(t=>/^(OPD|MCH): ./.test(t));
+      if(+e.mins>0) rec.mins=+e.mins; if(e.calc) rec.calc=e.calc; if(Array.isArray(e.tags)&&e.tags.length) rec.tags=e.tags.filter(t=>/^(OPD|MCH|AOI [^:;]+): ./.test(t));
       state.clinical.push(rec); rec.dx.forEach(d=>addToList(d)); got++;
       s.sent[e.id]={h:fnv(JSON.stringify(wire(rec,'clin'))+who),d:f.district,k:'clin'}; } });
   (E.management||[]).forEach(e=>{ if(!e||!e.id||!e.date) return;
