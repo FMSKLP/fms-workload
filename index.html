@@ -2358,9 +2358,23 @@ async function submitSetup(){
   showView();
   toast('cToast', wasReset?'Password reset. You’re signed in.':j.created?'Password created. You’re signed in.':(got?`Signed in. Restored ${got} entr${got===1?'y':'ies'} from the state sheet.`:'Signed in.'));
 }
+
+// Keep patient identifiers and notes on this device when someone signs out or another FMS signs in here,
+// and give them back when that FMS signs in again (the sheet never holds them).
+const STASH_PRE=KEY+':keep:';
+function stashLog(){const p=state.profile;if(!p||!p.fmsId)return;
+  const pick=a=>a.filter(e=>!e.example);const o={at:Date.now(),clinical:pick(state.clinical),nonclinical:pick(state.nonclinical),leave:state.leave.slice()};
+  if(!o.clinical.length&&!o.nonclinical.length&&!o.leave.length)return;
+  try{localStorage.setItem(STASH_PRE+p.fmsId,JSON.stringify(o))}catch(e){}}
+function unstashLog(id){let o=null;try{o=JSON.parse(localStorage.getItem(STASH_PRE+id)||'null')}catch(e){}if(!o)return 0;let n=0;
+  [['clinical','clinical'],['nonclinical','nonclinical'],['leave','leave']].forEach(([k])=>{const have=new Map(state[k].map(e=>[e.id,e]));
+    (o[k]||[]).forEach(e=>{if(!e||!e.id)return;const cur=have.get(e.id);
+      if(cur){if(e.ic4&&!cur.ic4){cur.ic4=e.ic4;n++}if(e.note&&!cur.note){cur.note=e.note;n++}if(Array.isArray(e.tags)&&!cur.tags)cur.tags=e.tags;}
+      else{state[k].push(e);n++}})});
+  try{localStorage.removeItem(STASH_PRE+id)}catch(e){}return n}
 function applyLogin(j,prev){
   const f=j.fms, s=syncObj();
-  if(prev&&prev.fmsId&&prev.fmsId!==f.id){ state.clinical=state.clinical.filter(e=>e.example); state.nonclinical=state.nonclinical.filter(e=>e.example); state.leave=[]; s.sent={}; }
+  if(prev&&prev.fmsId&&prev.fmsId!==f.id){ stashLog(); state.clinical=state.clinical.filter(e=>e.example); state.nonclinical=state.nonclinical.filter(e=>e.example); state.leave=[]; s.sent={}; }
   state.profile={name:f.name,kk:f.kk,district:f.district,fmsId:f.id};
   s.token=j.token; s.err=''; s.dash=!!f.dash; s.admin=!!f.admin;
   const who=whoKey(state.profile), have=new Set(state.clinical.map(e=>e.id).concat(state.nonclinical.map(e=>e.id)));
@@ -2377,6 +2391,7 @@ function applyLogin(j,prev){
   (E.leave||[]).forEach(e=>{ if(!e||!e.id||!e.from) return;
     if(!state.leave.some(x=>x.id===e.id)){ const rec={id:e.id,date:e.from,from:e.from,to:e.to||e.from,part:e.part||'full',type:e.type,note:''}; if(+e.hours>0) rec.hours=+e.hours;
       state.leave.push(rec); got++; s.sent[e.id]={h:fnv(JSON.stringify(wire(rec,'leave'))+who),d:f.district,k:'leave'}; } });
+  unstashLog(f.id);
   save();
   return got;
 }
@@ -2416,7 +2431,7 @@ $('sSignOut').onclick=function(){
   const n=pendingOps().length;
   armed(this,n?`Confirm: ${n} unsent will be lost`:'Confirm: sign out',()=>{
     const s=syncObj(), keep={url:s.url,roster:s.roster};
-    state=normalize(blank()); state.sync=keep; pendingDx=[]; renderChips(); save(); $('settings').open=false; showView();
+    stashLog(); state=normalize(blank()); state.sync=keep; pendingDx=[]; renderChips(); save(); $('settings').open=false; showView();
   });
 };
 $('sPwGo').onclick=async()=>{
