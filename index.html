@@ -520,7 +520,7 @@ td.act .acts{display:inline-flex;gap:6px}
                 <option value="ext">Extended hours / weekend clinic</option>
               </select></div>
           </div>
-          <div class="field"><label for="cIC">Patient identifier <span class="hint" style="font-weight:400">optional</span></label><input id="cIC" maxlength="20" placeholder="e.g. RN or last 4 of IC" autocomplete="off" style="max-width:20em"><span class="hint">Avoid full IC numbers or names.</span></div>
+          <div class="field"><label for="cIC">Patient identifier <span class="hint" style="font-weight:400">optional</span></label><input id="cIC" maxlength="20" placeholder="e.g. RN or last 4 of IC" autocomplete="off" style="max-width:20em"><span class="hint">Sent to your district sheet. Avoid full IC numbers or names.</span></div>
           <div class="field"><label for="cDx">Diagnoses <span class="req">*</span> <span class="hint" style="font-weight:400">add one or more</span></label>
             <div class="dxbox" id="dxBox">
               <div class="dxchips" id="dxChips"></div>
@@ -738,7 +738,7 @@ td.act .acts{display:inline-flex;gap:6px}
       </div>
       <div style="display:grid;gap:10px" id="syncSec">
         <h3>State sheet account</h3>
-        <p class="muted small">Your entries are sent to your district's Google Sheet, so the state FMS can see FMS workload across Kuala Lumpur and Putrajaya. Patient identifiers and notes stay on this device and are never sent. Signing in on a new phone, or after this page resets, brings your log back (without patient identifiers and notes).</p>
+        <p class="muted small">Your entries are sent to your district's Google Sheet, so the state FMS can see FMS workload across Kuala Lumpur and Putrajaya. Patient identifiers and notes are sent too, to your district's sheet only (not to the state master or dashboard). Signing in on a new phone, or after this page resets, brings your whole log back, including patient identifiers and notes.</p>
         <p class="small" id="sAcct"></p>
         <div class="btnrow"><button class="btn sm primary" id="sSync" type="button">Send now</button><button class="btn sm" id="sSignIn" type="button">Sign in</button><button class="btn sm" id="sSignOut" type="button">Sign out of this device</button><span class="small" id="sSyncMsg" aria-live="polite"></span></div>
         <details class="supaste" id="sPwBox"><summary>Change password</summary>
@@ -2139,7 +2139,7 @@ $('suRestore').addEventListener('change',async ev=>{
 
 // ---- State sheet: sign in with your own password, send entries to your district sheet, get your log back ----
 // The device keeps a note of what it has sent (id -> fingerprint), so edits are re-sent, deletions are removed
-// from the sheet, and nothing is sent twice. Example entries, patient identifiers and notes are never sent.
+// from the sheet, and nothing is sent twice. Example entries are never sent. Patient identifiers and notes are sent once the receiver reports ids:true.
 var SYNC_DEFAULT='https://script.google.com/macros/s/AKfycbwicWQZPkocbYozuC7tp1FJy9y3J9COPECGwh4nLAG7LMA2BrQimSA9dfpKS0cmUZ0u/exec'; // the state FMS's Apps Script web app link (ends in /exec); built into the page so FMS don't need to paste it
 var DISTRICTS=['Lembah Pantai','Cheras','Titiwangsa','Kepong','Putrajaya'];
 // state team: see a link to the state dashboard (Dr Thung, Dr Kow, Dr Iliza, Dr Nor Azila). The dashboard itself opens only for people it is shared with.
@@ -2158,10 +2158,11 @@ function persist(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){
 function fnv(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)}return (h>>>0).toString(36)}
 function reconcileId(){}
 function wire(e,kind){
-  if(kind==='leave') return {kind,id:e.id,date:e.from,from:e.from,to:e.to||e.from,type:e.type,part:e.part||'full',...(e.type==='ext'?{hours:+e.hours}:{})};
+  const ID=!!(state.sync&&state.sync.ids);   // the receiver stores patient identifiers and notes (Apps Script from Dec 2026)
+  if(kind==='leave') return {kind,id:e.id,date:e.from,from:e.from,to:e.to||e.from,type:e.type,part:e.part||'full',...(e.type==='ext'?{hours:+e.hours}:{}),...(ID?{note:e.note||''}:{})};
   return kind==='clin'
-    ?{kind,id:e.id,date:e.date,type:e.type,dx:dxs(e),cx:e.cx,mins:+e.mins>0?+e.mins:null,calc:e.calc?{t:e.calc.t,p:e.calc.p,r:e.calc.r,score:e.calc.score}:null,...(tagsOf(e).length?{tags:tagsOf(e)}:{})}
-    :{kind,id:e.id,date:e.date,type:e.type,other:e.type==='oth'?(e.other||''):'',details:e.details||'',mins:e.mins,...(e.type==='course'&&+e.days>0?{days:+e.days}:{})};
+    ?{kind,id:e.id,date:e.date,type:e.type,dx:dxs(e),cx:e.cx,mins:+e.mins>0?+e.mins:null,calc:e.calc?{t:e.calc.t,p:e.calc.p,r:e.calc.r,score:e.calc.score}:null,...(tagsOf(e).length?{tags:tagsOf(e)}:{}),...(ID?{ic4:e.ic4||'',note:e.note||''}:{})}
+    :{kind,id:e.id,date:e.date,type:e.type,other:e.type==='oth'?(e.other||''):'',details:e.details||'',mins:e.mins,...(e.type==='course'&&+e.days>0?{days:+e.days}:{}),...(ID?{note:e.note||''}:{})};
 }
 function whoKey(p){return '|'+p.name+'|'+p.kk+'|'+(p.fmsId||'')}
 function pendingOps(){
@@ -2201,6 +2202,7 @@ async function runSync(manual){
         ops:chunk.map(o=>{const c=Object.assign({},o);delete c._h;return c})});
       if(j&&j.authError){s.token='';s.err='';lostSignIn=true;break}
       if(!j||!Array.isArray(j.done)) throw new Error((j&&j.error)||'The state sheet did not accept the entries.');
+      if(j.ids&&!s.ids){s.ids=true;setTimeout(()=>scheduleSync(800),0)}   // first contact with the new receiver: send IDs and notes for entries already sent
       const done=new Set(j.done), ups=new Set(chunk.filter(o=>o.op==='upsert').map(o=>o.id));
       chunk.filter(o=>o.op==='delete').forEach(o=>{if(done.has(o.id)&&!ups.has(o.id))delete s.sent[o.id]});
       chunk.filter(o=>o.op==='upsert').forEach(o=>{if(done.has(o.id))s.sent[o.id]={h:o._h,d:o.district,k:o.kind}});
@@ -2296,7 +2298,7 @@ function fillSetup(fromData){
     :'Your own password. Forgot it? Tap “Forgot password?” below.';
   $('suGo').textContent=live?(suReset?'Reset password and sign in':suNeedsCreate?'Create password and start':'Sign in'):(suMode==='switch'?'Save':'Start my workload log');
   $('suIntro').textContent=url
-    ?'Log clinical cases with complexity weighting and administrative and other work by time. Entries are saved on this device and sent to your district’s sheet for the state FMS. Patient identifiers and notes stay on this device.'
+    ?'Log clinical cases with complexity weighting and administrative and other work by time. Entries are saved on this device and sent to your district’s sheet for the state FMS, including patient identifiers and notes (district sheet only).'
     :'Log clinical cases with complexity weighting and administrative and other work by time. Entries are saved in this browser on this device.';
   $('suLinkBox').hidden=!!SYNC_DEFAULT; const su=$('suUrl'); if(document.activeElement!==su) su.value=(state.sync&&state.sync.url)||'';
 }
@@ -2376,21 +2378,23 @@ function applyLogin(j,prev){
   const f=j.fms, s=syncObj();
   if(prev&&prev.fmsId&&prev.fmsId!==f.id){ stashLog(); state.clinical=state.clinical.filter(e=>e.example); state.nonclinical=state.nonclinical.filter(e=>e.example); state.leave=[]; s.sent={}; }
   state.profile={name:f.name,kk:f.kk,district:f.district,fmsId:f.id};
-  s.token=j.token; s.err=''; s.dash=!!f.dash; s.admin=!!f.admin;
+  s.token=j.token; s.err=''; s.dash=!!f.dash; s.admin=!!f.admin; if(j.ids) s.ids=true;
   const who=whoKey(state.profile), have=new Set(state.clinical.map(e=>e.id).concat(state.nonclinical.map(e=>e.id)));
   let got=0; const E=j.entries||{};
   (E.clinical||[]).forEach(e=>{ if(!e||!e.id||!e.date) return;
-    if(!have.has(e.id)){ const rec={id:e.id,date:e.date,type:e.type,ic4:'',dx:Array.isArray(e.dx)?e.dx:[],cx:+e.cx||1,note:''};
+    if(!have.has(e.id)){ const rec={id:e.id,date:e.date,type:e.type,ic4:String(e.ic4||''),dx:Array.isArray(e.dx)?e.dx:[],cx:+e.cx||1,note:String(e.note||'')};
       if(+e.mins>0) rec.mins=+e.mins; if(e.calc) rec.calc=e.calc; if(Array.isArray(e.tags)&&e.tags.length) rec.tags=e.tags.filter(t=>/^(OPD|MCH|AOI [^:;]+): ./.test(t));
       state.clinical.push(rec); rec.dx.forEach(d=>addToList(d)); got++;
       s.sent[e.id]={h:fnv(JSON.stringify(wire(rec,'clin'))+who),d:f.district,k:'clin'}; } });
   (E.management||[]).forEach(e=>{ if(!e||!e.id||!e.date) return;
-    if(!have.has(e.id)){ const rec={id:e.id,date:e.date,type:e.type,other:e.other||'',details:e.details||'',mins:+e.mins||0,note:''}; if(+e.days>0) rec.days=+e.days;
+    if(!have.has(e.id)){ const rec={id:e.id,date:e.date,type:e.type,other:e.other||'',details:e.details||'',mins:+e.mins||0,note:String(e.note||'')}; if(+e.days>0) rec.days=+e.days;
       state.nonclinical.push(rec); got++;
       s.sent[e.id]={h:fnv(JSON.stringify(wire(rec,'mgmt'))+who),d:f.district,k:'mgmt'}; } });
   (E.leave||[]).forEach(e=>{ if(!e||!e.id||!e.from) return;
-    if(!state.leave.some(x=>x.id===e.id)){ const rec={id:e.id,date:e.from,from:e.from,to:e.to||e.from,part:e.part||'full',type:e.type,note:''}; if(+e.hours>0) rec.hours=+e.hours;
+    if(!state.leave.some(x=>x.id===e.id)){ const rec={id:e.id,date:e.from,from:e.from,to:e.to||e.from,part:e.part||'full',type:e.type,note:String(e.note||'')}; if(+e.hours>0) rec.hours=+e.hours;
       state.leave.push(rec); got++; s.sent[e.id]={h:fnv(JSON.stringify(wire(rec,'leave'))+who),d:f.district,k:'leave'}; } });
+  const fill=(arr,list)=>{const m=new Map(arr.map(x=>[x.id,x]));(list||[]).forEach(e=>{const c=e&&m.get(e.id);if(!c)return;if(e.ic4&&!c.ic4)c.ic4=String(e.ic4);if(e.note&&!c.note)c.note=String(e.note)})};
+  fill(state.clinical,E.clinical); fill(state.nonclinical,E.management); fill(state.leave,E.leave);
   unstashLog(f.id);
   save();
   return got;
