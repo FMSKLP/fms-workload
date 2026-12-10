@@ -1189,7 +1189,7 @@ function drawChart(C,N,mi){
     series.forEach((s,i)=>{const v=grid[d-1][i]; if(!v) return; const y0=y(acc),y1=y(acc+v);
       bars+=`<rect x="${x.toFixed(1)}" y="${y1.toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(0,y0-y1).toFixed(1)}" fill="${s.color}"><title>${d} ${MONTHS[vm].slice(0,3)} · ${esc(s.name)}: ${fmtN(r1(v))}${unit}</title></rect>`; acc+=v;});
     const isToday=mi.isCur&&d===now.getDate();
-    if(d===1||d%5===0||isToday) labels+=`<text x="${(x+w/2).toFixed(1)}" y="${H-8}" text-anchor="middle"${isToday?' class="today"':''}>${d}</text>`;
+    labels+=`<text x="${(x+w/2).toFixed(1)}" y="${H-8}" text-anchor="middle"${isToday?' class="today"':''}${bw<13?' style="font-size:8px"':bw<17?' style="font-size:9.5px"':''}>${d}</text>`;   // every date labelled
   }
   $('chart').innerHTML=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily ${chartMode==='h'?'admin / others hours':chartMode==='w'?'weighted cases':'raw cases'} for ${MONTHS[vm]} ${vy}">${g}${bars}${labels}</svg>`;
   $('legend').innerHTML=series.map(s=>`<span><span class="sw" style="background:${s.color}"></span>${s.name}</span>`).join('');
