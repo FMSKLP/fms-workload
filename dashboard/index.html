@@ -548,6 +548,10 @@ window.dash=(function(){
       <div class="fw-stats" data-draw="pStats" data-source="fms_12m"></div>
       <div class="fw-scorebox" data-draw="pScore" data-source="breakdown"></div>
       <div class="fw-chart" id="chartFmsTrend" data-draw="chartFmsTrend" data-source="trend"></div>
+      <div class="fw-card" style="background:var(--color-bg)" id="cardFmsDaily"><div class="fw-cardhead"><h3>Daily activity · <span data-draw="pDailyMonth">—</span></h3></div>
+        <div class="fw-legend" aria-hidden="true"><span><i style="background:#23308A"></i>Clinical (weighted cases × 15 min)</span><span><i style="background:#E2A400"></i>Admin / others (hours logged)</span><span><i style="background:var(--cds-chart-grid)"></i>Weekend</span></div>
+        <div class="fw-chart" data-draw="fmsDaily" data-source="fms_daily"></div>
+        <p class="fw-note">Clinical and admin / others time on each day of the chosen month, stacked, so admin work done between clinic sessions shows. Hover a day for cases and activities.</p></div>
       <div class="fw-grid2">
         <div class="fw-card" style="background:var(--color-bg)"><h3>Complexity</h3>
           <div class="fw-stack" data-draw="fmsCxStack" data-source="fms_mix" role="img"></div>
@@ -661,6 +665,12 @@ window.dash=(function(){
   dash.loader('holidays',{description:'Public holiday dates for Kuala Lumpur and Putrajaya, from the master sheet.',fn:({answer})=>{
     const v=grid(answer),rows=[];v.slice(1).forEach(r=>{const d=toYMD(r&&r[0]);if(d)rows.push({date:d,name:String(r[1]||'')})});return {columns:['date','name'],rows};
   }});
+  dash.loader('daily_clin',{description:'One row per FMS per day: cases and weighted cases (master Daily tab).',fn:({answer})=>{
+    const v=grid(answer),rows=[];v.slice(1).forEach(r=>{const d=toYMD(r&&r[0]);if(!d||!r[1])return;rows.push({date:d,fms:String(r[1]).trim(),clinic:String(r[2]||'').trim(),cases:num(r[3]),weighted:num(r[4]),district:String(r[5]||'').trim()})});
+    return {columns:['date','fms','clinic','district','cases','weighted'],rows};}});
+  dash.loader('daily_mgmt',{description:'One row per FMS, day and admin / others activity: sessions, hours and course days (master Daily tab).',fn:({answer})=>{
+    const v=grid(answer),rows=[];v.slice(1).forEach(r=>{const d=toYMD(r&&r[0]);if(!d||!r[1])return;rows.push({date:d,fms:String(r[1]).trim(),clinic:String(r[2]||'').trim(),activity:String(r[3]||'').trim(),sessions:num(r[4]),hours:num(r[5]),days:num(r[6]),district:String(r[7]||'').trim()})});
+    return {columns:['date','fms','clinic','district','activity','sessions','hours','days'],rows};}});
   dash.loader('roles',{description:'Protected (non-clinical) time for each role and the minimum clinical share, from the hidden Roles tab.',fn:({answer})=>{
     const v=grid(answer),rows=[];v.slice(1).forEach(r=>{if(r&&r[0]&&r[1]!==''&&r[1]!=null&&isFinite(+r[1]))rows.push({role:String(r[0]).trim(),pct:+r[1]})});return {columns:['role','pct'],rows};
   }});
@@ -769,6 +779,17 @@ window.dash=(function(){
       window.fwAoi(window.fwWindow(casetypes,s,ms),window.fwWindow(mgmtmix,s,ms)).forEach(o=>{if(o.cases)out.push({label:o.area+' cases',kind:'case',n:o.cases});
         const it=[...o.items.values()];it.filter(x=>x.kind==='proc').sort((a,b)=>b.n-a.n).concat(it.filter(x=>x.kind==='time').sort((a,b)=>b.n-a.n)).forEach(x=>out.push({label:x.label,kind:x.kind,n:x.kind==='time'?r1(x.n):x.n}))});
       return out}});
+  dash.calc('fms_daily',{inputs:['daily_clin','daily_mgmt','fms_month','roles'],title:'Daily clinical and admin / others time for the chosen FMS',
+    description:'Each day of the chosen month: clinical time estimated as weighted cases × minutes per weighted case (Roles tab, default 15), and admin / others hours as logged. A course over several days is spread across those days.',
+    fn:(dc,dm,fms_month,roles)=>{const s=window.fwScope();if(!s.fms)return [];const month=window.fwEndMonth(fms_month);if(!month)return [];
+      const [y,m]=month.split('-').map(Number),n=new Date(Date.UTC(y,m,0)).getUTCDate();
+      const mp=roles.find(x=>/minutes per weighted case/i.test(x.role)),mpw=mp&&mp.pct>0?mp.pct:15,days=[];
+      for(let d=1;d<=n;d++){const g=new Date(Date.UTC(y,m-1,d)).getUTCDay();days.push({date:month+'-'+String(d).padStart(2,'0'),wk:g===0||g===6,cases:0,weighted:0,clin_h:0,mg_h:0,acts:{}})}
+      const at=k=>days[+k.slice(8)-1], mine=r=>r.fms===s.fms&&(!s.district||r.district===s.district);
+      dc.forEach(r=>{if(!mine(r)||r.date.slice(0,7)!==month)return;const o=at(r.date);o.cases+=r.cases;o.weighted+=r.weighted});
+      dm.forEach(r=>{if(!mine(r))return;const span=r.days>1?Math.ceil(r.days):1,per=r.hours/span;
+        for(let i=0;i<span;i++){const t=new Date(Date.parse(r.date+'T00:00:00Z')+i*864e5).toISOString().slice(0,10);if(t.slice(0,7)!==month)continue;const o=at(t);o.mg_h+=per;o.acts[r.activity]=(o.acts[r.activity]||0)+per}});
+      days.forEach(o=>{o.clin_h=r1(o.weighted*mpw/60);o.mg_h=r1(o.mg_h);o.weighted=r1(o.weighted)});return days}});
   dash.calc('top_dx',{inputs:['dx','fms_month'],title:'Top diagnoses this month',description:'The ten diagnoses logged most often in the chosen month and scope. A case with two diagnoses counts once for each.',
     fn:(dx, fms_month)=>window.fwTopDx(window.fwWindow(dx,window.fwScope(),[window.fwEndMonth(fms_month)]))});
   dash.calc('case_mix',{inputs:['casemix','fms_month'],title:'Activity and complexity this month',description:'Cases by activity (FMS case, clinical consultation, procedure, extended hours / weekend clinic) and by complexity, for the chosen month and scope.',
@@ -1144,6 +1165,27 @@ window.dash=(function(){
   const mgOpt={v:r=>r.hours,label:r=>r.activity,empty:'No admin / others activities logged for this view yet.',color:()=>dash.colors[1],value:r=>[[fmt1(r.hours)+' h','hours'],[r.share+'%','share']]};
   D('topDx',el=>rankList(el,'top_dx',dxOpt)); D('fmsDx',el=>rankList(el,'fms_dx',dxOpt));
   D('mgmtMix',el=>rankList(el,'mgmt_mix',mgOpt)); D('fmsMgmt',el=>rankList(el,'fms_mgmt',mgOpt));
+  D('pDailyMonth',el=>{const d=rowsOf('fms_daily');el.textContent=d.length?window.fwMonthLabel(d[0].date.slice(0,7)):'—'});
+  D('fmsDaily',el=>{el.replaceChildren();if(stateOf('fms_daily')!=='ok'){emptyMsg(el,'fms_daily','—');return}
+    const rows=rowsOf('fms_daily');if(!rows.length){el.append(h('p','fw-empty','Choose an FMS to see their days.'));return}
+    if(!rows.some(r=>r.cases||r.mg_h)){el.append(h('p','fw-empty',(rowsOf('daily_clin').length||rowsOf('daily_mgmt').length)?'Nothing logged by this FMS in this month yet.':'Daily figures appear once the state sheet sends them.'));return}
+    const W=el.clientWidth||600,H=230,m={t:12,r:6,b:26,l:8};
+    const y=d3.scaleLinear().domain([0,d3.max(rows,r=>r.clin_h+r.mg_h)||1]).nice().range([H-m.b,m.t]);
+    const svg=d3.select(el).append('svg').attr('viewBox',`0 0 ${W} ${H}`).attr('role','img').attr('aria-label','Clinical and admin / others hours on each day of the month');
+    const yax=svg.append('g').call(d3.axisLeft(y).ticks(4).tickSize(0).tickFormat(v=>v+' h'));let yl=0;yax.selectAll('text').each(function(){yl=Math.max(yl,this.getComputedTextLength()||this.textContent.length*7)});m.l=yl+10;yax.attr('transform',`translate(${m.l-4},0)`);yax.select('.domain').remove();
+    const x=d3.scaleBand().domain(rows.map(r=>r.date)).range([m.l,W-m.r]).padding(0.18);
+    svg.insert('g',':first-child').selectAll('rect').data(rows.filter(r=>r.wk)).join('rect').attr('x',r=>x(r.date)-x.step()*x.padding()/2).attr('width',x.step()).attr('y',m.t).attr('height',H-m.b-m.t).style('fill','var(--cds-chart-grid)').style('opacity',0.45);
+    svg.insert('g',':first-child').selectAll('line').data(y.ticks(4)).join('line').attr('x1',m.l).attr('x2',W-m.r).attr('y1',v=>y(v)).attr('y2',v=>y(v)).attr('stroke','var(--cds-chart-grid)');
+    const fs=x.step()<14?'8px':x.step()<18?'9px':'11px';
+    svg.append('g').attr('transform',`translate(0,${H-m.b})`).call(d3.axisBottom(x).tickSize(0).tickFormat(k=>String(+k.slice(8)))).call(g=>{g.select('.domain').attr('stroke','var(--cds-chart-axis)');g.selectAll('text').style('font-size',fs).attr('dy','1em')});
+    const tip=tipper(el), fmtD=k=>new Date(k+'T00:00:00Z').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
+    const g=svg.append('g').selectAll('g').data(rows).join('g').on('mousemove',(ev,r)=>tip.show(ev,[fmtD(r.date),
+      fmt0(r.cases)+(r.cases===1?' case':' cases')+' ('+fmt1(r.weighted)+' weighted) ≈ '+fmt1(r.clin_h)+' h clinical',
+      fmt1(r.mg_h)+' h admin / others'].concat(Object.keys(r.acts).sort((a,b)=>r.acts[b]-r.acts[a]).map(a=>'· '+a+': '+fmt1(r.acts[a])+' h')))).on('mouseleave',()=>tip.hide());
+    g.append('rect').attr('x',r=>x(r.date)).attr('width',x.bandwidth()).attr('y',r=>y(r.clin_h)).attr('height',r=>y(0)-y(r.clin_h)).attr('rx',2).style('fill',dash.colors[0]);
+    g.append('rect').attr('x',r=>x(r.date)).attr('width',x.bandwidth()).attr('y',r=>y(r.clin_h+r.mg_h)).attr('height',r=>y(r.clin_h)-y(r.clin_h+r.mg_h)).attr('rx',2).style('fill',dash.colors[1]);
+    g.append('rect').attr('x',r=>x(r.date)).attr('width',x.bandwidth()).attr('y',m.t).attr('height',H-m.b-m.t).style('fill','transparent');
+  });
   const aoiOpt={v:r=>r.n,label:r=>r.label,empty:'No AOI work logged yet.',color:r=>r.kind==='time'?dash.colors[1]:dash.colors[0],value:r=>[[r.kind==='time'?fmt1(r.n)+' h':fmt0(r.n)+(r.kind==='case'?' cases':''),'n']]};
   D('fmsAoi',el=>{const rows=rowsOf('fms_aoi'),p=person(),card=el.closest('.fw-card');if(card)card.hidden=!rows.length&&!(p&&p.aoi&&!/^planned/i.test(p.aoi));rankList(el,'fms_aoi',aoiOpt)});
   D('aoiState',el=>{const rows=rowsOf('aoi_state');el.replaceChildren();
