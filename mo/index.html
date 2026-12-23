@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>MO Consultation · KK Sungai Besi</title>
+<title>MO Consultation</title>
 <meta name="theme-color" content="#23308A">
 <link rel="icon" href="../icon-192.png">
 <link rel="apple-touch-icon" href="../icon-180.png">
@@ -26,6 +26,7 @@ form{background:var(--surface);border:1px solid var(--line);border-top:4px solid
 .opt{color:var(--muted);font-weight:400;font-size:.9rem}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .seg button{font:inherit;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:10px 6px;cursor:pointer;min-height:48px;line-height:1.25}
+.seg.fmsseg{grid-template-columns:repeat(auto-fill,minmax(8.5em,1fr))}
 .seg button small{display:block;color:var(--muted);font-size:.78rem}
 .seg button[aria-pressed="true"]{border-color:var(--navy);background:var(--navy-soft);font-weight:700}
 .seg.cx button[aria-pressed="true"][data-v="1.5"]{border-color:#B8860B;background:var(--gold-soft)}
@@ -58,7 +59,7 @@ footer{margin-top:22px;color:var(--muted);font-size:.82rem}
 <main>
   <header>
     <img src="../icon-192.png" alt="">
-    <div><h1>MO Consultation</h1><div class="sub">KK Sungai Besi · goes straight to the FMS's workload log</div></div>
+    <div><h1>MO Consultation</h1><div class="sub"><span id="kkName">KK Sungai Besi</span> · goes straight to the FMS's workload log</div></div>
   </header>
 
   <div class="done" id="done" role="status" aria-live="polite"></div>
@@ -66,11 +67,7 @@ footer{margin-top:22px;color:var(--muted);font-size:.82rem}
   <form id="f" novalidate>
     <div class="field">
       <span class="lab">FMS consulted <span class="req">*</span></span>
-      <div class="seg" id="fms" role="group" aria-label="FMS consulted">
-        <button type="button" data-v="FMS11">Dr Thung</button>
-        <button type="button" data-v="FMS10">Dr Adam</button>
-        <button type="button" data-v="FMS12">Dr Saila</button>
-      </div>
+      <div class="seg fmsseg" id="fms" role="group" aria-label="FMS consulted"></div>
     </div>
 
     <div class="field">
@@ -126,19 +123,37 @@ footer{margin-top:22px;color:var(--muted);font-size:.82rem}
 <script>
 (function(){
 const URL_='https://script.google.com/macros/s/AKfycbwicWQZPkocbYozuC7tp1FJy9y3J9COPECGwh4nLAG7LMA2BrQimSA9dfpKS0cmUZ0u/exec';
-const KEY='fms-mo-form-v1', NAMES={FMS11:'Dr Thung',FMS10:'Dr Adam',FMS12:'Dr Saila'};
+const KEY='fms-mo-form-v1';
 const $=id=>document.getElementById(id);
+// Clinics using the MO form. Each has its own link: …/mo/?kk=sb, ?kk=p9, ?kk=p18, ?kk=kl (no ?kk = KK Sungai Besi).
+const CLINICS={sb:'KK Sungai Besi',p9:'KK Presint 9',p18:'KK Presint 18',kl:'KK Kuala Lumpur'};
+let ROSTER=[{"id": "FMS10", "name": "Dr Adam Firdaus Dahlan", "district": "Cheras", "kk": "KK Sungai Besi"}, {"id": "FMS11", "name": "Dr Thung Senk Chung", "district": "Cheras", "kk": "KK Sungai Besi"}, {"id": "FMS12", "name": "Dr Sailasri Basakran", "district": "Cheras", "kk": "KK Sungai Besi"}, {"id": "FMS25", "name": "Dr Kow Fei Ping", "district": "Titiwangsa", "kk": "KK Kuala Lumpur"}, {"id": "FMS26", "name": "Dr Sathya Rao a/l Jogulu", "district": "Titiwangsa", "kk": "KK Kuala Lumpur"}, {"id": "FMS27", "name": "Dr Nagammai Thiagarajan", "district": "Titiwangsa", "kk": "KK Kuala Lumpur"}, {"id": "FMS28", "name": "Dr Azira Baharuddin", "district": "Titiwangsa", "kk": "KK Kuala Lumpur"}, {"id": "FMS29", "name": "Dr Mohd Amirul Amin bin Mohd Ghani", "district": "Titiwangsa", "kk": "KK Kuala Lumpur"}, {"id": "FMS30", "name": "Dr Nadiah binti Othman", "district": "Titiwangsa", "kk": "KK Kuala Lumpur"}, {"id": "FMS31", "name": "Dr Sheikh Shariman bin Sheikh Aminuddin", "district": "Titiwangsa", "kk": "KK Kuala Lumpur"}, {"id": "FMS49", "name": "Dr Iliza binti Idris", "district": "Putrajaya", "kk": "KK Presint 18"}, {"id": "FMS50", "name": "Dr Hazira Hanum Mohd Yusof", "district": "Putrajaya", "kk": "KK Presint 18"}, {"id": "FMS51", "name": "Dr Nurzaitil Aswani Zainuddin", "district": "Putrajaya", "kk": "KK Presint 18"}, {"id": "FMS52", "name": "Dr Eleza Nazefah Rosli", "district": "Putrajaya", "kk": "KK Presint 18"}, {"id": "FMS53", "name": "Dr Nurainee binti Ibrahim", "district": "Putrajaya", "kk": "KK Presint 18"}, {"id": "FMS61", "name": "Dr Jolyn", "district": "Putrajaya", "kk": "KK Presint 18"}, {"id": "FMS54", "name": "Dr Nor Azila binti Mohd Isa", "district": "Putrajaya", "kk": "KK Presint 9"}, {"id": "FMS55", "name": "Dr Noran binti Ramli", "district": "Putrajaya", "kk": "KK Presint 9"}, {"id": "FMS56", "name": "Dr Suriyati binti Draman", "district": "Putrajaya", "kk": "KK Presint 9"}, {"id": "FMS57", "name": "Dr Nurfarhana binti Khairul Zaman", "district": "Putrajaya", "kk": "KK Presint 9"}, {"id": "FMS58", "name": "Dr Suriani Sulaiman", "district": "Putrajaya", "kk": "KK Presint 9"}, {"id": "FMS64", "name": "Dr Zafferina Zulghaffar", "district": "Putrajaya", "kk": "KK Presint 9"}];
+const SHORT={FMS11:'Dr Thung',FMS10:'Dr Adam',FMS12:'Dr Saila'};
+const short=r=>SHORT[r.id]||r.name.replace(/\s+(binti|bin|bt|a\/l|a\/p)\b.*$/i,'').trim();
+const code=(new URLSearchParams(location.search).get('kk')||'sb').toLowerCase().trim();
+const KK=CLINICS[code];
+let NAMES={};
 let mem={}; try{mem=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){mem={}}
 mem.dx=mem.dx||{}; mem.sent=Array.isArray(mem.sent)?mem.sent:[];
 const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(mem))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 let picked=[];
-const val={fms:mem.fms||'',grade:mem.grade||'',cx:''};
+mem.fmsBy=mem.fmsBy||{}; if(mem.fms&&!mem.fmsBy.sb)mem.fmsBy.sb=mem.fms;
+const val={fms:mem.fmsBy[code]||'',grade:mem.grade||'',cx:''};
+function drawFms(){const L=ROSTER.filter(r=>r.kk===KK);NAMES={};L.forEach(r=>NAMES[r.id]=short(r));
+  if(val.fms&&!NAMES[val.fms])val.fms='';
+  $('fms').innerHTML=L.map(r=>`<button type="button" data-v="${esc(r.id)}" title="${esc(r.name)}">${esc(short(r))}</button>`).join('');
+  if(typeof paintF==='function')paintF()}
+if(!KK){document.querySelector('main').innerHTML='<h1>MO Consultation</h1><p style="margin:1em 0">This link is not set up for a clinic. Please ask your FMS for your clinic\'s link.</p>';throw new Error('no clinic')}
+$('kkName').textContent=KK; document.title='MO Consultation · '+KK;
+drawFms();
 function seg(id,key){const box=$(id);const paint=()=>box.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===val[key])));
   box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;val[key]=b.dataset.v;paint();$('err').textContent=''});paint();return paint}
-const paintF=seg('fms','fms'), paintG=seg('grade','grade'), paintC=seg('cx','cx');
+var paintF=seg('fms','fms'); const paintG=seg('grade','grade'), paintC=seg('cx','cx');
 $('date').value=today(); $('date').max=today();
+// Pick up FMS added to the roster since this page was published (silent if offline).
+fetch(URL_+'?action=mo_roster').then(r=>r.json()).then(j=>{if(j&&j.ok&&Array.isArray(j.roster)&&j.roster.length){ROSTER=j.roster;drawFms()}}).catch(()=>{});
 function norm(s){return String(s||'').replace(/[;\u0000-\u001F]/g,' ').replace(/\s+/g,' ').trim().slice(0,120)}
 function renderDx(){
   $('dxPicked').innerHTML=picked.map((d,i)=>`<button type="button" class="chip on" data-rm="${i}" aria-label="Remove ${esc(d)}">${esc(d)} <b>×</b></button>`).join('');
@@ -167,7 +182,7 @@ $('f').addEventListener('submit',async e=>{
     let j=null; try{j=await res.json()}catch(x){}
     if(!j||!j.ok) throw new Error(j&&j.error||'The state sheet did not reply. Check your internet and try again.');
     const now=Date.now(); picked.forEach(d=>{const k=d.toLowerCase();const o=mem.dx[k]||(mem.dx[k]={name:d,n:0,t:0});o.n++;o.t=now});
-    mem.fms=val.fms;mem.grade=val.grade;
+    mem.fmsBy[code]=val.fms;mem.grade=val.grade;
     mem.sent.push({on:today(),time:new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}),fms:val.fms,dx:picked.join(', ')});mem.sent=mem.sent.slice(-50);keep();
     $('done').innerHTML=`<b>Sent to ${esc(j.fms||NAMES[val.fms])}.</b> It will show on their FMS Workload page. You can enter the next patient below.`;$('done').classList.add('show');
     picked=[];val.cx='';paintC();$('ic4').value='';$('note').value='';renderDx();renderRecent();window.scrollTo({top:0,behavior:'smooth'});
