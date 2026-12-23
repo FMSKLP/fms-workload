@@ -1199,7 +1199,7 @@ function renderTable(C,N){
   $('entSummary').textContent=`${C.length} case${C.length===1?'':'s'} · ${N.length} activit${N.length===1?'y':'ies'}`;
   const q=$('filter').value.trim().toLowerCase();
   const dstr=s=>{const d=new Date(s+'T00:00');return `${d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})} <span class="muted">${d.toLocaleDateString('en-GB',{weekday:'short'})}</span>`};
-  const ex=e=>e.example?' <span class="chip na">example</span>':'';
+  const ex=e=>e.example?' <span class="chip na">example</span>':(/^mo-/.test(e.id||'')?' <span class="chip na" title="Entered by a medical officer on the MO consultation form">via MO</span>':'');
   const del=id=>`<span class="acts"><button class="btn sm" data-edit="${id}">Edit</button><button class="btn sm danger" data-del="${id}">Delete</button></span>`;
   const trc=e=>editing&&editing.id===e.id?' class="editing"':'';
   if(reg==='clin'){
@@ -2193,7 +2193,7 @@ async function runSync(manual){
   if(syncing){syncAgain=true;return}
   if(navigator.onLine===false){s.err='offline';renderSync();return}
   const all=pendingOps();
-  if(!all.length){s.err='';if(manual)s.last=Date.now();persist();renderSync();return}
+  if(!all.length){s.err='';if(manual)s.last=Date.now();persist();renderSync();pullNew(manual);return}
   syncing=true;renderSync();
   try{
     for(let i=0;i<all.length;i+=200){
@@ -2210,8 +2210,38 @@ async function runSync(manual){
       s.last=Date.now();
     }
   }catch(e){s.err=IN_CLAUDE?'claude':String(e&&e.message||e).slice(0,160)}
-  finally{syncing=false;persist();renderSync();if(lostSignIn){lostSignIn=false;askSignInAgain()}if(syncAgain){syncAgain=false;scheduleSync(400)}}
+  finally{syncing=false;persist();renderSync();if(lostSignIn){lostSignIn=false;askSignInAgain()}if(syncAgain){syncAgain=false;scheduleSync(400)}else setTimeout(()=>pullNew(),300)}
 }
+
+// Entries made for this FMS elsewhere (the MO consultation form, another device) come in here every few minutes.
+let lastPull=0;
+async function pullNew(force){
+  const p=state.profile, s=syncObj();
+  if(!syncUrl()||!p||!p.fmsId||!s.token||IN_CLAUDE||navigator.onLine===false||syncing) return;
+  if(!force&&Date.now()-lastPull<120000) return;
+  if(pendingOps().length) return;   // send this device's changes first, so nothing deleted here comes back
+  lastPull=Date.now();
+  try{
+    const j=await postJSON({action:'pull',fmsId:p.fmsId,token:s.token});
+    if(!j||!j.ok||!j.entries) return;
+    const who=whoKey(state.profile), d=p.district, E=j.entries;
+    const have=new Set(state.clinical.map(e=>e.id).concat(state.nonclinical.map(e=>e.id),state.leave.map(e=>e.id)));
+    let got=0, mo=0;
+    (E.clinical||[]).forEach(e=>{ if(!e||!e.id||!e.date||have.has(e.id)) return;
+      const rec={id:e.id,date:e.date,type:e.type,ic4:String(e.ic4||''),dx:Array.isArray(e.dx)?e.dx:[],cx:+e.cx||1,note:String(e.note||'')};
+      if(+e.mins>0) rec.mins=+e.mins; if(e.calc) rec.calc=e.calc; if(Array.isArray(e.tags)&&e.tags.length) rec.tags=e.tags.filter(t=>/^(OPD|MCH|AOI [^:;]+): ./.test(t));
+      state.clinical.push(rec); rec.dx.forEach(x=>addToList(x)); got++; if(/^mo-/.test(e.id)) mo++;
+      s.sent[e.id]={h:fnv(JSON.stringify(wire(rec,'clin'))+who),d,k:'clin'}; });
+    (E.management||[]).forEach(e=>{ if(!e||!e.id||!e.date||have.has(e.id)) return;
+      const rec={id:e.id,date:e.date,type:e.type,other:e.other||'',details:e.details||'',mins:+e.mins||0,note:String(e.note||'')}; if(+e.days>0) rec.days=+e.days;
+      state.nonclinical.push(rec); got++; s.sent[e.id]={h:fnv(JSON.stringify(wire(rec,'mgmt'))+who),d,k:'mgmt'}; });
+    (E.leave||[]).forEach(e=>{ if(!e||!e.id||!e.from||have.has(e.id)) return;
+      const rec={id:e.id,date:e.from,from:e.from,to:e.to||e.from,part:e.part||'full',type:e.type,note:String(e.note||'')}; if(+e.hours>0) rec.hours=+e.hours;
+      state.leave.push(rec); got++; s.sent[e.id]={h:fnv(JSON.stringify(wire(rec,'leave'))+who),d,k:'leave'}; });
+    if(got){ save(); render(); try{toast('cToast',mo?`${mo} consultation${mo>1?'s':''} from the MO form added.`:`${got} entr${got>1?'ies':'y'} from another device added.`)}catch(e){} }
+  }catch(e){}
+}
+setInterval(()=>pullNew(),180000);
 
 // the state FMS reset this account (or everyone's): go back to the sign-in / setup screen for this FMS
 function askSignInAgain(){
