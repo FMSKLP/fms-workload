@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MO Consultation · KK Sungai Besi</title>
+<meta name="theme-color" content="#23308A">
+<link rel="icon" href="../icon-192.png">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<style>
+:root{--bg:#F6F7FC;--surface:#fff;--ink:#131838;--muted:#585E80;--line:#DCDFEE;--navy:#23308A;--navy-soft:#E6E9F7;--gold:#F2C200;--gold-soft:#FFF5D1;--red:#C8102E;--ok:#2E7D4F;--ok-soft:#E3F2EA;
+  --f:"Segoe UI",system-ui,-apple-system,sans-serif}
+@media (prefers-color-scheme:dark){:root{--bg:#0D1024;--surface:#161A37;--ink:#E9EBF7;--muted:#A0A6C8;--line:#2B3158;--navy:#8E9DF1;--navy-soft:#232B5E;--gold-soft:#35301B;--ok:#5DBB85;--ok-soft:#16332B;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--f)}
+.flag{height:8px;background:linear-gradient(to bottom,#F7C600 0 33.4%,#1D2B8F 33.4% 66.7%,#D0102C 66.7% 100%)}
+main{max-width:560px;margin:0 auto;padding:18px max(16px,env(safe-area-inset-left)) 48px}
+header{display:flex;gap:12px;align-items:center;margin:6px 0 16px}
+header img{width:48px;height:48px;border-radius:12px}
+h1{font-size:1.35rem;margin:0;color:var(--navy);line-height:1.2}
+.sub{color:var(--muted);font-size:.92rem}
+form{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--navy);border-radius:14px;padding:18px;display:grid;gap:18px}
+.field{display:grid;gap:8px}
+.lab{font-weight:600}
+.req{color:var(--red)}
+.opt{color:var(--muted);font-weight:400;font-size:.9rem}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.seg button{font:inherit;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:10px 6px;cursor:pointer;min-height:48px;line-height:1.25}
+.seg button small{display:block;color:var(--muted);font-size:.78rem}
+.seg button[aria-pressed="true"]{border-color:var(--navy);background:var(--navy-soft);font-weight:700}
+.seg.cx button[aria-pressed="true"][data-v="1.5"]{border-color:#B8860B;background:var(--gold-soft)}
+.seg.cx button[aria-pressed="true"][data-v="2"]{border-color:var(--red);background:#FBE7EB;color:#7a0b1c}
+input,textarea{font:inherit;width:100%;border:1.5px solid var(--line);border-radius:10px;padding:11px 12px;background:var(--surface);color:var(--ink)}
+input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+textarea{min-height:72px;resize:vertical}
+.dxrow{display:flex;gap:8px}
+.dxrow input{flex:1}
+.btn{font:inherit;font-weight:700;border:0;border-radius:10px;padding:11px 16px;background:var(--navy);color:#fff;cursor:pointer}
+.btn.sec{background:var(--navy-soft);color:var(--navy)}
+.btn.big{width:100%;padding:14px;font-size:1.05rem}
+.btn:disabled{opacity:.6;cursor:wait}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:.9rem;background:var(--surface);cursor:pointer;color:var(--ink)}
+.chip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.chip.on b{font-weight:400;opacity:.8}
+.hint{color:var(--muted);font-size:.85rem}
+.err{color:var(--red);font-weight:600;min-height:1.2em}
+.done{display:none;background:var(--ok-soft);border:1px solid var(--ok);border-radius:12px;padding:14px 16px;margin-bottom:14px}
+.done.show{display:block}
+.done b{color:var(--ok)}
+.recent{margin-top:18px;font-size:.9rem;color:var(--muted)}
+.recent li{margin:2px 0}
+footer{margin-top:22px;color:var(--muted);font-size:.82rem}
+</style>
+</head>
+<body>
+<div class="flag" aria-hidden="true"></div>
+<main>
+  <header>
+    <img src="../icon-192.png" alt="">
+    <div><h1>MO Consultation</h1><div class="sub">KK Sungai Besi · goes straight to the FMS's workload log</div></div>
+  </header>
+
+  <div class="done" id="done" role="status" aria-live="polite"></div>
+
+  <form id="f" novalidate>
+    <div class="field">
+      <span class="lab">FMS consulted <span class="req">*</span></span>
+      <div class="seg" id="fms" role="group" aria-label="FMS consulted">
+        <button type="button" data-v="FMS11">Dr Thung</button>
+        <button type="button" data-v="FMS10">Dr Adam</button>
+        <button type="button" data-v="FMS12">Dr Saila</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="lab">You are <span class="req">*</span></span>
+      <div class="seg" id="grade" role="group" aria-label="Your grade">
+        <button type="button" data-v="Medical Officer">Medical Officer</button>
+        <button type="button" data-v="Trainee">Trainee</button>
+        <button type="button" data-v="Gazettee">Gazettee</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="lab" for="date">Date <span class="req">*</span></label>
+      <input type="date" id="date" required>
+    </div>
+
+    <div class="field">
+      <label class="lab" for="dxIn">Diagnosis <span class="req">*</span></label>
+      <div class="dxrow"><input id="dxIn" list="dxList" placeholder="Type, then Add" autocomplete="off" maxlength="120" enterkeyhint="done"><button type="button" class="btn sec" id="dxAdd">Add</button></div>
+      <datalist id="dxList"></datalist>
+      <div class="chips" id="dxPicked" aria-label="Diagnoses added"></div>
+      <div class="chips" id="dxQuick" aria-label="Your usual diagnoses"></div>
+      <span class="hint">Add one or more. Diagnoses you use are remembered on this phone for next time.</span>
+    </div>
+
+    <div class="field">
+      <span class="lab">Complexity <span class="req">*</span></span>
+      <div class="seg cx" id="cx" role="group" aria-label="Complexity">
+        <button type="button" data-v="1">Less<small>single problem</small></button>
+        <button type="button" data-v="1.5">Moderate<small>several issues</small></button>
+        <button type="button" data-v="2">Very complex<small>high risk / multimorbid</small></button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="lab" for="ic4">Patient identifier <span class="opt">optional</span></label>
+      <input id="ic4" inputmode="numeric" maxlength="4" placeholder="Last 4 digits of IC" autocomplete="off" style="max-width:12em">
+    </div>
+
+    <div class="field">
+      <label class="lab" for="note">Notes <span class="opt">optional</span></label>
+      <textarea id="note" maxlength="500" placeholder="e.g. advised insulin titration, refer to hospital"></textarea>
+    </div>
+
+    <p class="err" id="err" role="alert"></p>
+    <button class="btn big" id="go" type="submit">Submit to FMS</button>
+  </form>
+
+  <div class="recent" id="recentBox" hidden><b>Sent from this phone today</b><ul id="recent"></ul></div>
+
+  <footer>Entries go to the chosen FMS's district sheet as a clinical consultation and show on their FMS Workload page. Avoid full IC numbers or names.</footer>
+</main>
+<script>
+(function(){
+const URL_='https://script.google.com/macros/s/AKfycbwicWQZPkocbYozuC7tp1FJy9y3J9COPECGwh4nLAG7LMA2BrQimSA9dfpKS0cmUZ0u/exec';
+const KEY='fms-mo-form-v1', NAMES={FMS11:'Dr Thung',FMS10:'Dr Adam',FMS12:'Dr Saila'};
+const $=id=>document.getElementById(id);
+let mem={}; try{mem=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){mem={}}
+mem.dx=mem.dx||{}; mem.sent=Array.isArray(mem.sent)?mem.sent:[];
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(mem))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+let picked=[];
+const val={fms:mem.fms||'',grade:mem.grade||'',cx:''};
+function seg(id,key){const box=$(id);const paint=()=>box.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===val[key])));
+  box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;val[key]=b.dataset.v;paint();$('err').textContent=''});paint();return paint}
+const paintF=seg('fms','fms'), paintG=seg('grade','grade'), paintC=seg('cx','cx');
+$('date').value=today(); $('date').max=today();
+function norm(s){return String(s||'').replace(/[;\u0000-\u001F]/g,' ').replace(/\s+/g,' ').trim().slice(0,120)}
+function renderDx(){
+  $('dxPicked').innerHTML=picked.map((d,i)=>`<button type="button" class="chip on" data-rm="${i}" aria-label="Remove ${esc(d)}">${esc(d)} <b>×</b></button>`).join('');
+  const all=Object.entries(mem.dx).sort((a,b)=>b[1].n-a[1].n||b[1].t-a[1].t).map(x=>x[1].name);
+  const lower=new Set(picked.map(d=>d.toLowerCase()));
+  $('dxQuick').innerHTML=all.filter(d=>!lower.has(d.toLowerCase())).slice(0,10).map(d=>`<button type="button" class="chip" data-q="${esc(d)}">+ ${esc(d)}</button>`).join('');
+  $('dxList').innerHTML=all.map(d=>`<option value="${esc(d)}">`).join('');
+}
+function addDx(v){v=norm(v);if(!v)return;if(!picked.some(d=>d.toLowerCase()===v.toLowerCase()))picked.push(v);$('dxIn').value='';$('err').textContent='';renderDx()}
+$('dxAdd').onclick=()=>{addDx($('dxIn').value);$('dxIn').focus()};
+$('dxIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addDx($('dxIn').value)}});
+$('dxPicked').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(b){picked.splice(+b.dataset.rm,1);renderDx()}});
+$('dxQuick').addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(b)addDx(b.dataset.q)});
+$('ic4').addEventListener('input',()=>{$('ic4').value=$('ic4').value.replace(/\D/g,'').slice(0,4)});
+function renderRecent(){const t=today(),L=mem.sent.filter(x=>x.on===t);$('recentBox').hidden=!L.length;
+  $('recent').innerHTML=L.slice(-10).reverse().map(x=>`<li>${esc(x.time)} · ${esc(NAMES[x.fms]||x.fms)} · ${esc(x.dx)}</li>`).join('')}
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault(); if($('dxIn').value.trim()) addDx($('dxIn').value);
+  const miss=[!val.fms&&'the FMS consulted',!val.grade&&'your grade',!$('date').value&&'the date',!picked.length&&'a diagnosis',!val.cx&&'the complexity'].filter(Boolean);
+  if(miss.length){$('err').textContent='Please choose '+miss.join(', ')+'.';return}
+  if($('date').value>today()){$('err').textContent='The date cannot be in the future.';return}
+  const body={app:'fms-workload',v:2,action:'mo_submit',fmsId:val.fms,grade:val.grade,date:$('date').value,dx:picked.slice(),cx:+val.cx,ic4:$('ic4').value.trim(),note:$('note').value.trim()};
+  $('go').disabled=true;$('go').textContent='Sending…';$('err').textContent='';
+  try{
+    const res=await fetch(URL_,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body),redirect:'follow'});
+    let j=null; try{j=await res.json()}catch(x){}
+    if(!j||!j.ok) throw new Error(j&&j.error||'The state sheet did not reply. Check your internet and try again.');
+    const now=Date.now(); picked.forEach(d=>{const k=d.toLowerCase();const o=mem.dx[k]||(mem.dx[k]={name:d,n:0,t:0});o.n++;o.t=now});
+    mem.fms=val.fms;mem.grade=val.grade;
+    mem.sent.push({on:today(),time:new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}),fms:val.fms,dx:picked.join(', ')});mem.sent=mem.sent.slice(-50);keep();
+    $('done').innerHTML=`<b>Sent to ${esc(j.fms||NAMES[val.fms])}.</b> It will show on their FMS Workload page. You can enter the next patient below.`;$('done').classList.add('show');
+    picked=[];val.cx='';paintC();$('ic4').value='';$('note').value='';renderDx();renderRecent();window.scrollTo({top:0,behavior:'smooth'});
+  }catch(x){$('err').textContent=(navigator.onLine===false?'You are offline. ':'')+(x.message||x)}
+  finally{$('go').disabled=false;$('go').textContent='Submit to FMS'}
+});
+renderDx();renderRecent();
+})();
+</script>
+</body>
+</html>
